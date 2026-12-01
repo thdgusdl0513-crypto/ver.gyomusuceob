@@ -2976,18 +2976,14 @@ details.fold>summary::before{content:"▾";display:inline-block;width:1.2em;colo
   .fbOpts { display: flex; gap: 14px; justify-content: center; margin-top: 14px; font-size: 12.5px; color: #475569; }
   .fbOpts label { display: flex; align-items: center; gap: 5px; margin: 0; font-weight: 700; color: #475569; }
   .fbOpts input { width: 16px; height: 16px; margin: 0; accent-color: #38bdf8; }
-  .fbRow { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .fbRow { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
   .fbLink { background: #fef9c3; border: 2px solid #fde68a; color: #854d0e; font-size: 12px; font-weight: 800;
-    cursor: pointer; padding: 8px 14px; border-radius: 999px; white-space: nowrap; }
+    cursor: pointer; padding: 7px 11px; border-radius: 999px; }
   .fbLink:hover { background: #fef08a; }
   #fbMsg { font-size: 12.5px; margin-top: 12px; min-height: 18px; color: #be123c; white-space: pre-line; font-weight: 700; }
   #fbMsg.ok { color: #047857; }
-  #fbCfg { margin-top: 16px; background: #f8fafc; border: 2px solid #e8eef6; border-radius: 16px;
-    padding: 10px 13px 13px; text-align: left; }
-  #fbCfg summary { font-size: 12px; color: #64748b; cursor: pointer; font-weight: 800; }
-  #fbCfg[open] summary { margin-bottom: 2px; }
-  #fbCfg input { font-size: 13px; padding: 9px 11px; }
-  #fbCfg label { font-size: 11.5px; color: #475569; }
+  #fbCfg { margin-top: 16px; border-top: 2px dashed #e2e8f0; padding-top: 10px; text-align: left; }
+  #fbCfg summary { font-size: 12px; color: #94a3b8; cursor: pointer; font-weight: 700; }
   #fbSaveCfg { margin-top: 8px; }
   #fbCfg ol { list-style: decimal; margin: 6px 0 0 18px; padding: 0; }
   #fbCfg ol li { margin-bottom: 4px; }
@@ -3010,7 +3006,7 @@ details.fold>summary::before{content:"▾";display:inline-block;width:1.2em;colo
     <button id="fbGo" type="button">로그인</button>
     <div id="fbMsg"></div>
     <div class="fbRow">
-      <button class="fbLink" id="fbSwap" type="button">🌱 회원가입</button>
+      <button class="fbLink" id="fbSwap" type="button">🌱 처음이신가요? 회원가입</button>
       <button class="fbLink" id="fbReset" type="button">🔎 비밀번호 찾기</button>
     </div>
     <details id="fbCfg">
@@ -8722,9 +8718,9 @@ async function fbPutDoc(doc) {
     const up = fbMode === 'up';
     $('fbTitle').textContent = up ? '교무수첩 회원가입' : '교무수첩 로그인';
     $('fbCard').querySelector('.face').innerHTML = up ? '<span class="bob">🌱</span>' : '<span class="bob">🐥</span>';
-    $('fbSub').textContent = up ? '학교 이메일로 가입하면 그 계정에 내 교무수첩이 저장됩니다.' : '처음이시면 아래 🌱 회원가입을 눌러 주세요. 계정이 있으면 어느 컴퓨터에서든 같은 교무수첩이 열립니다.';
+    $('fbSub').textContent = up ? '학교 이메일로 가입하면 그 계정에 내 교무수첩이 저장됩니다.' : '선생님 계정으로 들어가면 어느 컴퓨터에서든 같은 교무수첩이 열립니다.';
     $('fbGo').textContent = up ? '🌱 가입하고 시작하기' : '🔓 로그인';
-    $('fbSwap').textContent = up ? '🔑 로그인하기' : '🌱 회원가입';
+    $('fbSwap').textContent = up ? '🔑 이미 계정이 있어요 · 로그인' : '🌱 처음이신가요? 회원가입';
     $('fbPw2Box').classList.toggle('hidden', !up);
     $('fbPw').setAttribute('autocomplete', up ? 'new-password' : 'current-password');
     $('fbGate').classList.toggle('up', up);
