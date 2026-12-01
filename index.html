@@ -2914,11 +2914,10 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
 
 <style>
   html.fb-lock body > *:not(#fbGate) { display: none !important; }
-  #fbGate { position: fixed; inset: 0; z-index: 90; padding: 20px; overflow: auto;
-    background: linear-gradient(160deg, #e0f2fe 0%, #fef9c3 52%, #dcfce7 100%);
-    display: flex; align-items: center; justify-content: center; }
+  #fbGate { position: fixed; inset: 0; z-index: 90; padding: 18px; overflow: auto; display: block;
+    background: linear-gradient(160deg, #e0f2fe 0%, #fef9c3 52%, #dcfce7 100%); }
   #fbGate.off { display: none; }
-  #fbCard { width: 100%; max-width: 400px; background: #fff; border: 3px solid #bae6fd; border-radius: 26px;
+  #fbCard { box-sizing: border-box; width: 100%; max-width: 400px; margin: 4vh auto; background: #fff; border: 3px solid #bae6fd; border-radius: 26px;
     padding: 26px 24px 22px; box-shadow: 0 14px 0 #bae6fd, 0 24px 40px rgba(15,39,71,.14); text-align: center; }
   #fbCard .face { font-size: 44px; line-height: 1; }
   #fbCard h1 { font-size: 21px; font-weight: 800; margin: 8px 0 4px; color: #0f2747; }
@@ -2948,6 +2947,10 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
   #fbCfg { margin-top: 16px; border-top: 2px dashed #e2e8f0; padding-top: 10px; text-align: left; }
   #fbCfg summary { font-size: 12px; color: #94a3b8; cursor: pointer; font-weight: 700; }
   #fbSaveCfg { margin-top: 8px; }
+  #fbCfg ol { list-style: decimal; margin: 6px 0 0 18px; padding: 0; }
+  #fbCfg ol li { margin-bottom: 4px; }
+  #fbCfg details { margin-top: 8px; }
+  #fbCfg details > summary { font-size: 11.5px; color: #0284c7; font-weight: 800; cursor: pointer; }
   #fbVer { font-size: 11px; color: #94a3b8; margin-top: 14px; }
 </style>
 <div id="fbGate">
