@@ -8674,16 +8674,39 @@ async function fbRefresh() {                       /* 저장된 세션으로 다
   return true;
 }
 /* 다른 선생님이 쓰던 자료가 남지 않도록, 계정이 바뀌면 이 기기의 내용을 비웁니다 */
+/* 이 프로그램이 실제로 쓰는 저장소 접두어를 알아냅니다 (공유용은 'gh:'가 자동으로 붙습니다) */
+function fbPfx() {
+  try {
+    localStorage.setItem('__gmpfx__', '1');
+    const raw = Object.keys(localStorage).find(k => k.slice(-9) === '__gmpfx__') || '__gmpfx__';
+    localStorage.removeItem('__gmpfx__');
+    return raw.slice(0, raw.length - 9);
+  } catch (e) { return ''; }
+}
 function fbWipeLocal() {
   try {
-    const keep = [FB_CFG_KEY, FB_SES_KEY, 'gm-help-seen'];
-    Object.keys(localStorage).filter(k => /^(gh:)?gm-/.test(k) && !keep.some(x => k.endsWith(x)))
+    const pfx = fbPfx(), keep = [FB_CFG_KEY, FB_SES_KEY, 'gm-fb-opt', 'gm-help-seen'];
+    Object.keys(localStorage)
+      .filter(k => k.indexOf(pfx + 'gm-') === 0)
+      .map(k => k.slice(pfx.length))
+      .filter(k => keep.indexOf(k) < 0)
       .forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
   } catch (e) {}
+  try { if (window.absStore) absStore.clear(); } catch (e) {}
+  try { indexedDB.deleteDatabase('gm-abs'); } catch (e) {}
 }
 async function fbEnter(fresh) {
+  try { $('fbGo').disabled = false; } catch (e) {}
   const prev = fbSes().last || '';
-  if (fresh && prev && prev !== fbUser.uid) fbWipeLocal();
+  if (fresh && prev && prev !== fbUser.uid) {
+    /* 다른 선생님 계정으로 바뀌었습니다. 이 기기 내용을 지우고 처음부터 다시 엽니다
+       (화면에 떠 있던 값이 새 계정으로 올라가지 않도록 새로고침까지 합니다) */
+    fbWipeLocal();
+    const s0 = fbSes(); s0.last = fbUser.uid; s0.email = fbUser.email; fbSesSave(s0);
+    try { localStorage.setItem('gm-lockoff', '1'); } catch (e) {}
+    location.reload();
+    return;
+  }
   const s = fbSes(); s.last = fbUser.uid; s.email = fbUser.email; fbSesSave(s);
   $('fbGate').classList.add('off'); document.documentElement.classList.remove('fb-lock');
   /* 로그인으로 들어왔으니 예전 비밀번호 잠금 화면은 쓰지 않습니다 */
