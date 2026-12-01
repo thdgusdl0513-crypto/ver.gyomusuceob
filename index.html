@@ -3845,7 +3845,7 @@ const pushGicho = () => { if (gichoLive) { try { $('gichoFrame').contentWindow.p
 cfgFill();
 ['cfgSchool', 'cfgYear', 'cfgGrade', 'cfgClassNo', 'cfgTitle'].forEach(id => {
   $(id).addEventListener('input', () => { cfg = cfgRead(); store(CFG_KEY, cfg); applyTitle(); });
-  $(id).addEventListener('change', () => { cfg = cfgRead(); store(CFG_KEY, cfg); if (id !== 'cfgTitle') pushGicho(); });
+  $(id).addEventListener('change', () => { cfg = cfgRead(); store(CFG_KEY, cfg); applyTitle(); if (id !== 'cfgTitle') pushGicho(); });
 });
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-cs]'); if (!b) return;
@@ -8578,7 +8578,7 @@ const SYNC_KEY = 'gm-sync';
 let syncCfg = (() => { const v = jl(SYNC_KEY); return { url: v.url || '', token: v.token || '', last: v.last || '', meta: v.meta || { h: {}, ts: {} }, opt: v.opt || {} }; })(), syncing = false;
 const saveSync = () => store(SYNC_KEY, syncCfg);
 const SYNC_KEYS = [
-  ['gm-cfg', '학교 정보(학교·학년도·학급)', () => cfg, v => { if (v && typeof v === 'object' && !Array.isArray(v)) { cfg = v; try { cfgFill(); pushGicho(); } catch (e) {} } }],
+  ['gm-cfg', '학교 정보(학교·학년도·학급·프로그램 이름)', () => cfg, v => { if (v && typeof v === 'object' && !Array.isArray(v)) { if (!String(v.title || '').trim() && String(cfg.title || '').trim()) v.title = cfg.title; cfg = v; try { store(CFG_KEY, cfg); } catch (e) {} try { cfgFill(); } catch (e) {} try { applyTitle(); } catch (e) {} try { pushGicho(); } catch (e) {} } }],
   ['gm-teacher2', '담임 이름', () => { try { return localStorage.getItem('gm-teacher') || ''; } catch (e) { return ''; } },
     v => { if (typeof v === 'string' && v) { try { localStorage.setItem('gm-teacher', v); } catch (e) {} try { if ($('pTeacher')) $('pTeacher').value = v; if ($('abTeacher')) $('abTeacher').value = v; } catch (e) {} } }],
   ['gm-memos', '할 일·메모', () => memos, v => { memos = Array.isArray(v) ? v : []; }],
