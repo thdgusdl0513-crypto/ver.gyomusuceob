@@ -1405,12 +1405,12 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
       <h3 class="font-bold text-sm mb-2">☁️ PC·휴대폰 연동</h3>
       <div id="fbSyncBox" class="hidden rounded-xl border border-emerald-300 bg-emerald-50 p-3 mb-3 text-xs">
         <div class="font-bold text-sm mb-1">🔐 <span id="fbSyncWho">내 계정</span>에 저장 중</div>
-        <p class="text-slate-700">로그인한 계정에 <b>모든 자료가 자동으로</b> 저장됩니다. 다른 컴퓨터에서 같은 계정으로 들어가면 그대로 이어서 쓸 수 있어요. 아래 주소·암호 칸은 넣지 않으셔도 됩니다.</p>
+        <p class="text-slate-700">로그인한 계정에 <b>모든 자료가 자동으로</b> 저장됩니다. 다른 컴퓨터에서 같은 계정으로 들어가면 그대로 이어서 쓸 수 있어요. 🎫 모바일 조퇴증·📲 폰 캘린더 구독·📱 홈화면 위젯을 쓰시려면 <b>아래 웹 앱 주소</b>도 함께 넣어 주세요(그 기능들만 구글 시트를 씁니다).</p>
         <label class="flex items-center gap-2 mt-2 font-bold"><input type="checkbox" id="fbAll" class="w-4 h-4"> 학생 명단·기록까지 <b>전부</b> 저장 (권장)</label>
         <p class="text-slate-500 mt-1">끄면 할 일·일정·시간표 같은 기본 자료만 저장됩니다.</p>
       </div>
       <div id="fbLegacy">
-      <p class="text-xs text-slate-600 mb-2">본인 구글 계정의 Apps Script로 주고받습니다. 할 일·메모, 일정, D-day, 시간표, 창체 일정은 항상 동기화되고, 아래 항목은 <b>직접 체크한 것만</b> 동기화됩니다. 체크한 자료는 구글 시트에 그대로 저장되니 학교 개인정보 지침에 맞게 사용하세요.</p><div id="syncOpts" class="grid gap-1 mb-3 p-2 rounded-lg bg-slate-50 border border-slate-200"></div>
+      <p id="syncIntro" class="text-xs text-slate-600 mb-2">본인 구글 계정의 Apps Script로 주고받습니다. 할 일·메모, 일정, D-day, 시간표, 창체 일정은 항상 동기화되고, 아래 항목은 <b>직접 체크한 것만</b> 동기화됩니다. 체크한 자료는 구글 시트에 그대로 저장되니 학교 개인정보 지침에 맞게 사용하세요.</p><div id="syncOpts" class="grid gap-1 mb-3 p-2 rounded-lg bg-slate-50 border border-slate-200"></div>
       <input id="syncUrl" placeholder="웹 앱 주소 (https://script.google.com/macros/s/.../exec)" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm">
       <input id="syncToken" type="password" autocomplete="off" placeholder="연동 암호 (Apps Script에 적은 값과 같게)" class="mt-2 w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm">
       </div>
@@ -8819,7 +8819,9 @@ function fbWho() {
     }
   }
   const legacy = $('fbLegacy');
-  if (legacy) legacy.classList.toggle('hidden', !!fbUser);
+  if (legacy) legacy.classList.remove('hidden');
+  const intro = $('syncIntro');
+  if (intro && fbUser) intro.innerHTML = '로그인 중에는 이 칸이 <b>없어도 동기화는 됩니다.</b> 다만 🎫 모바일 조퇴증(학생 링크·학생 신청), 📲 폰 캘린더 구독, 📱 홈화면 위젯은 구글 시트 웹 앱을 쓰기 때문에, 그 기능을 쓰시려면 아래에 <b>웹 앱 주소</b>와 <b>연동 암호</b>를 넣어 주세요.';
 }
 /* 로그인하면 기본으로 모든 항목을 저장합니다 (내 계정 안에만 들어갑니다) */
 function fbAllOn(force) {
