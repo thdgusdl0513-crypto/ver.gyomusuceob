@@ -3051,6 +3051,10 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
       <button class="fbLink" id="fbSwap" type="button">🌱 회원가입</button>
       <button class="fbLink" id="fbReset" type="button">🔎 비밀번호 찾기</button>
     </div>
+    <div class="fbRow" style="margin-top:10px">
+      <button class="fbLink" id="fbSkip" type="button" style="background:#f1f5f9;border-color:#dbe3ec;color:#475569">💻 로그인 없이 이 기기에서만 쓰기</button>
+    </div>
+    <p style="font-size:11.5px;color:#94a3b8;margin:8px 0 0;line-height:1.6">로그인은 <b>휴대폰·다른 컴퓨터와 같은 내용을 쓰기 위한 것</b>입니다. 한 기기에서만 쓰실 거면 로그인하지 않아도 모든 기능이 그대로 됩니다. 나중에 위쪽 👤 를 눌러 로그인하면 그때부터 같이 쓸 수 있어요.</p>
     <details id="fbCfg">
       <summary>⚙️ 파이어베이스 설정 (처음 한 번만)</summary>
       <label>웹 API 키<input id="fbKey" type="text" placeholder="AIza..."></label>
@@ -8699,6 +8703,7 @@ async function fbEnter(fresh) {
     return;
   }
   const s = fbSes(); s.last = fbUser.uid; s.email = fbUser.email; fbSesSave(s);
+  try { localStorage.removeItem('gm-fb-skip'); } catch (e) {}
   $('fbGate').classList.add('off'); document.documentElement.classList.remove('fb-lock');
   /* 로그인으로 들어왔으니 예전 비밀번호 잠금 화면은 쓰지 않습니다 */
   try { localStorage.setItem('gm-lockoff', '1'); } catch (e) {}
@@ -8777,7 +8782,7 @@ async function fbPutDoc(doc) {
 /* ----- 로그인 화면 ----- */
 (() => {
   const gate = $('fbGate'); if (!gate) return;
-  document.documentElement.classList.add('fb-lock');
+  if (fbSkipped()) gate.classList.add('off'); else document.documentElement.classList.add('fb-lock');
   const cfgOK = () => !!(fbCfg.apiKey && fbCfg.projectId);
   const drawMode = () => {
     const up = fbMode === 'up';
@@ -8843,7 +8848,7 @@ async function fbPutDoc(doc) {
 
   /* 저장된 세션이 있으면 자동으로 들어갑니다 */
   (async () => {
-    if (!cfgOK() || !fbSes().refresh || !$('fbAuto').checked) return;
+    if (fbSkipped() || !cfgOK() || !fbSes().refresh || !$('fbAuto').checked) return;
     fbMsg('확인하는 중…', true);
     try {
       if (await fbRefresh()) { $('fbEmail').value = fbUser.email || ''; await fbEnter(false); try { syncNow(false); } catch (e) {} return; }
@@ -8865,15 +8870,31 @@ if ($('fbAll')) $('fbAll').addEventListener('change', () => {
   try { if (on) syncNow(false); } catch (e) {}
 });
 if ($('fbWhoBtn')) $('fbWhoBtn').addEventListener('click', () => {
-  if (!fbUser) { location.reload(); return; }
+  if (!fbUser) {
+    if (!confirm('지금은 이 기기에서만 쓰는 중입니다.\n\n로그인하면 휴대폰·다른 컴퓨터에서도 같은 교무수첩을 볼 수 있습니다.\n로그인 화면으로 갈까요?')) return;
+    try { localStorage.removeItem('gm-fb-skip'); } catch (e) {}
+    location.reload(); return;
+  }
   if (confirm(`로그인 계정: ${fbUser.email}\n\n확인을 누르면 지금 내용을 저장하고 로그아웃합니다.`)) fbLogout();
 });
+/* 로그인 없이 이 기기에서만 쓰기 (나중에 👤 로 로그인하면 동기화가 켜집니다) */
+function fbSkipped() { try { return localStorage.getItem('gm-fb-skip') === '1'; } catch (e) { return false; } }
+function fbSkipOn() {
+  try { localStorage.setItem('gm-fb-skip', '1'); } catch (e) {}
+  try { $('fbGate').classList.add('off'); } catch (e) {}
+  document.documentElement.classList.remove('fb-lock');
+  try { fbWho(); } catch (e) {}
+  try { if (window.renderAll) renderAll(); } catch (e) {}
+}
+if ($('fbSkip')) $('fbSkip').addEventListener('click', fbSkipOn);
+
 function fbLogout() {
   if (!confirm('로그아웃하면 이 기기에 남은 교무수첩 내용을 지웁니다.\n(계정에 저장된 내용은 그대로이고, 다시 로그인하면 돌아옵니다)\n\n로그아웃할까요?')) return;
   (async () => {
     try { if (fbUser) await syncNow(false); } catch (e) {}
     fbWipeLocal();
     const s = fbSes(); fbSesSave({ email: s.email });
+    try { localStorage.removeItem('gm-fb-skip'); } catch (e) {}
     location.reload();
   })();
 }
