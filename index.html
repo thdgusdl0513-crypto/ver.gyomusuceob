@@ -3054,38 +3054,12 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
     <div class="fbRow" style="margin-top:10px">
       <button class="fbLink" id="fbSkip" type="button" style="background:#f1f5f9;border-color:#dbe3ec;color:#475569">💻 로그인 없이 이 기기에서만 쓰기</button>
     </div>
-    <p style="font-size:11.5px;color:#94a3b8;margin:8px 0 0;line-height:1.6">로그인은 <b>휴대폰·다른 컴퓨터와 같은 내용을 쓰기 위한 것</b>입니다. 한 기기에서만 쓰실 거면 로그인하지 않아도 모든 기능이 그대로 됩니다. 나중에 위쪽 👤 를 눌러 로그인하면 그때부터 같이 쓸 수 있어요.</p>
     <details id="fbCfg">
       <summary>⚙️ 파이어베이스 설정 (처음 한 번만)</summary>
       <label>웹 API 키<input id="fbKey" type="text" placeholder="AIza..."></label>
       <label>프로젝트 ID<input id="fbProj" type="text" placeholder="my-project-id"></label>
       <button class="fbLink" id="fbSaveCfg" type="button">💾 저장</button>
-      <details>
-        <summary>❓ 이 두 칸은 어디서 가져오나요? (처음 만드는 법)</summary>
-        <div style="font-size:11px;color:#64748b;margin:6px 0 0;line-height:1.6">
-        <b>선생님 자료를 담아 둘 공간을 직접 만드는 과정입니다. 한 번만 하면 됩니다.</b>
-        <ol style="margin:6px 0 0 16px;padding:0">
-          <li><a href="https://console.firebase.google.com" target="_blank" rel="noopener" style="color:#0284c7;font-weight:700">console.firebase.google.com</a> 에서 <b>프로젝트 추가</b> (이름 아무거나)</li>
-          <li>왼쪽 <b>빌드 → Authentication → 시작하기 → 이메일/비밀번호</b> 사용 설정</li>
-          <li>왼쪽 <b>빌드 → Firestore Database → 데이터베이스 만들기</b> (위치 asia-northeast3)</li>
-          <li>만든 뒤 <b>규칙</b> 탭 내용을 아래로 바꾸고 <b>게시</b>
-            <div style="background:#f1f5f9;border-radius:8px;padding:6px;margin-top:4px;white-space:pre-wrap;font-family:monospace;font-size:10px">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid}/{doc=**} {
-      allow read, write: if request.auth != null
-        &amp;&amp; request.auth.uid == uid;
-    }
-  }
-}</div>
-          </li>
-          <li><b>⚙️ 프로젝트 설정 → 내 앱 → 웹(&lt;/&gt;) 추가 → 구성</b> 에서 <b>apiKey</b>와 <b>projectId</b>를 복사해 위 두 칸에 넣고 저장</li>
-        </ol>
-        <p style="margin:6px 0 0">4번 규칙이 <b>각자 자기 자료만</b> 볼 수 있게 막아 줍니다. 꼭 바꿔 주세요.</p>
-        </div>
-      </details>
     </details>
-    <p id="fbVer">🌈 교무수첩 · 2026-12-01</p>
   </div>
 </div>
     <button id="fbGo" type="button">로그인</button>
@@ -3099,7 +3073,6 @@ service cloud.firestore {
       <label>웹 API 키<input id="fbKey" placeholder="AIza..."></label>
       <label>프로젝트 ID<input id="fbProj" placeholder="my-project-id"></label>
       <button class="fbLink" id="fbSaveCfg" type="button">저장</button>
-      <p style="font-size:11px;color:#94a3b8;margin:6px 0 0">파이어베이스 콘솔 → 프로젝트 설정 → 내 앱(웹)에서 apiKey와 projectId를 복사해 넣으세요.</p>
     </details>
   </div>
 </div>
@@ -8962,6 +8935,29 @@ function renderSyncState() {
 const syncUI = () => { $('syncBtn').classList.toggle('hidden', !(syncCfg.url && syncCfg.token)); if (syncCfg.last && !$('syncMsg').textContent) syncMsg(`마지막 동기화: ${syncCfg.last}`, true); };
 $('syncUrl').value = syncCfg.url; $('syncToken').value = syncCfg.token;
 ['syncUrl', 'syncToken'].forEach(id => $(id).addEventListener('change', () => { syncCfg.url = $('syncUrl').value.trim(); syncCfg.token = $('syncToken').value.trim(); syncCfg.meta = { h: {}, ts: {} }; saveSync(); syncUI(); }));
+/* ===== 바뀐 내용 자동으로 보내기 (저장할 때마다 잠시 뒤 동기화) ===== */
+let syncAutoT = 0, syncAutoReady = false;
+setTimeout(() => { syncAutoReady = true; }, 5000);
+function syncSoon() {
+  if (!syncAutoReady || syncing) return;
+  const on = (typeof fbUser !== 'undefined' && fbUser) || (syncCfg.url && syncCfg.token);
+  if (!on) return;
+  clearTimeout(syncAutoT);
+  syncAutoT = setTimeout(() => { syncAutoT = 0; try { syncNow(false); } catch (e) {} }, 12000);
+}
+(() => {
+  const SKIP = /^gm-(fb|fb-opt|fb-session|sync|lockoff|pw|pw2|remember|help-seen|neis-cache|neis|memo-win|meal|snapshots|rsv-cache|ics-feed|gemini|fold-rsv|m02|ptype|conf|as-opt|cal-noch|abs-use)/;
+  try {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      set.call(this, k, v);
+      try { if (String(k).indexOf('gm-') >= 0 && !SKIP.test(String(k))) syncSoon(); } catch (e) {}
+    };
+  } catch (e) {}
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && syncAutoT) { clearTimeout(syncAutoT); syncAutoT = 0; try { syncNow(false); } catch (e) {} }
+  });
+})();
 $('syncRun').addEventListener('click', () => syncNow(true));
 $('syncBtn').addEventListener('click', () => syncNow(true));
 renderSyncOpts(); syncUI();
