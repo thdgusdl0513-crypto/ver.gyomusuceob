@@ -754,10 +754,12 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
         <button id="attClear" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5 text-xs">🗑️ 지우기</button>
       </div>
       <div class="flex items-center gap-3 flex-wrap mt-2 text-xs">
-        <label class="flex items-center gap-1.5"><input type="checkbox" id="attPartial" class="w-4 h-4"> 지각·조퇴·결과도 참여 못 한 것으로 보기</label>
-        <span id="attInfo" class="text-slate-600"></span>
+        <button id="attMode" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5 font-bold">🚫 불참 표시 켜기</button>
+        <span class="text-slate-500">켜면 활동을 눌러 <b>이 학생만</b> 불참으로 표시합니다 (지각·조퇴·결과처럼 직접 판단할 때)</span>
+        <span id="attInfo" class="text-slate-600 basis-full"></span>
       </div>
-      <p id="attWarn" class="text-xs font-bold text-rose-600 mt-2"></p>
+      <p id="attSum" class="text-xs font-bold text-slate-700 mt-2"></p>
+      <p id="attWarn" class="text-xs font-bold text-rose-600 mt-1"></p>
     </div>
     <div id="recCh" class="hidden bg-white rounded-xl border border-slate-200 p-4 mt-5"></div>
     <div class="grid lg:grid-cols-[240px_1fr] gap-5 mt-5">
@@ -5907,6 +5909,9 @@ function recChRender() {
   const head = el('div', 'flex items-center gap-2 flex-wrap mb-2'); head.append(el('h3', 'font-bold', '🌱 자율·자치 일정'), el('span', 'text-xs text-slate-500 mr-auto', ev.length ? `${ev.length}개 · 한 번 누르면 ✓ 선택, 다시 누르면 취소 · "활동명(2026.8.24)" 형태로 들어가 AI가 문장 앞에 그대로 씁니다` : ''));
   box.appendChild(head);
   if (!ev.length) { box.appendChild(el('p', 'text-sm text-slate-500', '창체 일정 탭에서 일정 파일을 올리면 자율·자치 활동이 여기에 모아 보입니다.')); return; }
+  attSumShow(curP);
+  if ($('attMode')) { $('attMode').textContent = att.mode ? '✅ 불참 표시 끄기' : '🚫 불참 표시 켜기'; $('attMode').classList.toggle('bg-rose-50', !!att.mode); $('attMode').classList.toggle('border-rose-300', !!att.mode); }
+  if (att.mode) box.appendChild(el('p', 'text-xs font-bold text-rose-600 mb-2', curP ? `🚫 불참 표시 켜짐 — 활동을 누르면 ${curP.name} 학생만 불참으로 표시됩니다. 다시 누르면 해제됩니다.` : '🚫 불참 표시 켜짐 — 왼쪽에서 학생을 먼저 고르세요.'));
   const g = el('div', 'grid gap-1.5 max-h-52 overflow-y-auto pr-1'); g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(220px,1fr))';
   ev.forEach(e => {
     const past = e.date < t, isT = e.date === t, md = e.date.slice(5).replace('-', '/'), dw = '일월화수목금토'[new Date(e.date + 'T00:00:00').getDay()];
@@ -5918,7 +5923,16 @@ function recChRender() {
       miss ? el('span', 'ml-1 font-bold not-italic no-underline', `· ${miss}`) : el('span'), el('span', 'ml-1 chk', ''));
     b.onclick = () => {
       if ($('recAiCtx').disabled) { alert('왼쪽에서 학생을 먼저 선택하세요.'); return; }
-      if (b.dataset.miss) { alert(`${curP ? curP.name + ' 학생은 ' : ''}그날 ${b.dataset.miss}(으)로 참여하지 않았습니다.\n\n출결을 잘못 읽었다면 📋 출결 반영에서 고칠 수 있습니다.`); return; }
+      if (att.mode) {                                  /* 🚫 불참 표시 모드 */
+        attManualToggle(curNo, e.date);
+        const tg = b.dataset.tag, ps = chParts($('recAiCtx').value);
+        if (attBlocked(curNo, e.date) && ps.includes(tg)) {
+          $('recAiCtx').value = ps.filter(x => x !== tg).join(', ');
+          $('recAiCtx').dispatchEvent(new Event('input'));
+        }
+        recChRender(); return;
+      }
+      if (b.dataset.miss) { alert(`${curP ? curP.name + ' 학생은 ' : ''}그날 ${b.dataset.miss}(으)로 참여하지 않았습니다.\n\n🚫 불참 표시를 켜고 다시 누르면 풀 수 있습니다.`); return; }
       const tag = b.dataset.tag, parts = chParts($('recAiCtx').value);
       const i = parts.indexOf(tag);
       if (i >= 0) parts.splice(i, 1); else parts.push(tag);      /* 한 번 더 누르면 뺍니다 */
@@ -5950,6 +5964,8 @@ function recChRender() {
 /* ===== 📋 출결 반영 — 그날 결석한 학생은 그 자율·자치 활동을 고를 수 없게 합니다 ===== */
 let att = (() => { const v = jl('gm-att'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; })() || { map: {}, partial: false };
 if (!att.map || typeof att.map !== 'object') att.map = {};
+if (!att.sum || typeof att.sum !== 'object') att.sum = {};
+if (!att.manual || typeof att.manual !== 'object') att.manual = {};
 const attSave = () => store('gm-att', att);
 const attNo = n => String(n == null ? '' : n).replace(/\D/g, '');
 /* 학년도 기준으로 연도를 보충합니다 (3월~12월은 학년도, 1~2월은 다음 해) */
@@ -5976,9 +5992,10 @@ function attMark(cell) {
   return '';
 }
 function attBlocked(no, date) {
+  const m = attManualGet(no, date); if (m) return m;      /* 선생님이 직접 찍은 불참 */
   const r = (att.map[attNo(no)] || {})[date];
   if (!r) return '';
-  if (ATT_PART.test(r) && !ATT_BAD.test(r)) return att.partial ? r : '';
+  if (ATT_PART.test(r) && !ATT_BAD.test(r)) return '';    /* 지각·조퇴·결과는 막지 않습니다 */
   return r;
 }
 function attCount() {
@@ -6027,10 +6044,15 @@ if ($('attFile')) $('attFile').addEventListener('change', async e => {
   try {
     const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
     let total = 0;
-    wb.SheetNames.forEach(nm => { total += attLoad(XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' })); });
+    let sum = 0;
+    wb.SheetNames.forEach(nm => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' });
+      total += attLoad(rows); sum += attLoadSum(rows);
+    });
     attInfo(); recChRender();
-    alert(total ? `출결 ${total}건을 읽었습니다.\n학생을 고르면 결석한 날의 활동이 잠깁니다.` :
-      '읽을 수 있는 출결을 찾지 못했습니다.\n\n표 안에 "학번"과 날짜(또는 "날짜") 칸이 있어야 합니다.\n✍️ 직접 입력으로 넣으셔도 됩니다.');
+    alert(total ? `날짜별 출결 ${total}건을 읽었습니다.\n학생을 고르면 결석한 날의 활동이 잠깁니다.` :
+      sum ? `학생 ${sum}명의 출결 합계를 읽었습니다.\n\n이 양식에는 날짜가 없어서, 학생을 고르면 결석 일수만 보여 드립니다.\n어느 활동에 빠졌는지는 🚫 불참 표시를 켜고 눌러서 정해 주세요.` :
+      '읽을 수 있는 출결을 찾지 못했습니다.\n\n표에 "번호·성명"과 결석총계가 있거나, "학번"과 날짜 칸이 있어야 합니다.');
   } catch (err) { alert('파일을 읽지 못했습니다: ' + err.message); }
 });
 if ($('attManual')) $('attManual').addEventListener('click', () => {
@@ -6046,12 +6068,61 @@ if ($('attManual')) $('attManual').addEventListener('click', () => {
 });
 if ($('attClear')) $('attClear').addEventListener('click', () => {
   if (!confirm('올린 출결 자료를 모두 지울까요?')) return;
-  att.map = {}; attSave(); attInfo(); recChRender();
+  att.map = {}; att.sum = {}; att.manual = {}; attSave(); attInfo(); recChRender();
 });
-if ($('attPartial')) {
-  $('attPartial').checked = !!att.partial;
-  $('attPartial').addEventListener('change', () => { att.partial = $('attPartial').checked; attSave(); recChRender(); });
+/* 나이스 "학급별출결현황"(학생별 합계) 읽기 — 날짜는 없고 일수만 있습니다 */
+const attTxt = v => String(v == null ? '' : v).replace(/\s|\n/g, '');
+function attLoadSum(rows) {
+  let h = -1, cNo = -1, cNm = -1, col = {};
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+    const r = (rows[i] || []).map(attTxt);
+    const no = r.findIndex(x => /^번호$/.test(x)), nm = r.findIndex(x => /성명|이름/.test(x));
+    if (no < 0 || nm < 0) continue;
+    h = i; cNo = no; cNm = nm;
+    r.forEach((x, j) => {
+      if (/결석총계/.test(x)) col.ab = j; else if (/지각총계/.test(x)) col.late = j;
+      else if (/조퇴총계/.test(x)) col.early = j; else if (/결과총계/.test(x)) col.cut = j;
+    });
+    break;
+  }
+  if (h < 0 || col.ab == null) return 0;
+  const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isFinite(n) ? Math.round(n) : 0; };
+  let n = 0;
+  for (let i = h + 1; i < rows.length; i++) {
+    const r = rows[i] || [], name = String(r[cNm] == null ? '' : r[cNm]).trim();
+    if (!name || /계$|합계|평균/.test(name)) continue;
+    const key = name.replace(/\s/g, '');
+    att.sum[key] = { no: num(r[cNo]), ab: num(r[col.ab]), late: num(r[col.late]), early: num(r[col.early]), cut: num(r[col.cut]) };
+    n++;
+  }
+  if (n) attSave();
+  return n;
 }
+/* 선생님이 직접 찍는 불참 표시 */
+function attManualGet(no, date) { return ((att.manual || {})[attNo(no)] || {})[date] || ''; }
+function attManualToggle(no, date) {
+  att.manual = att.manual || {};
+  const k = attNo(no); att.manual[k] = att.manual[k] || {};
+  if (att.manual[k][date]) delete att.manual[k][date]; else att.manual[k][date] = '불참';
+  attSave();
+}
+/* 선택한 학생의 출결 합계를 보여 줍니다 */
+function attSumShow(p) {
+  const e = $('attSum'); if (!e) return;
+  e.textContent = '';
+  if (!p) return;
+  const v = att.sum[String(p.name || '').replace(/\s/g, '')] ||
+    Object.values(att.sum).find(x => x && x.no && String(p.no).slice(-2) === String(x.no).padStart(2, '0'));
+  if (!v) return;
+  e.textContent = `📋 ${p.name} · 결석 ${v.ab}일 · 지각 ${v.late} · 조퇴 ${v.early} · 결과 ${v.cut}  (나이스 출결현황 합계 — 어느 날인지는 선생님이 🚫 불참 표시로 정해 주세요)`;
+}
+if ($('attMode')) $('attMode').addEventListener('click', () => {
+  att.mode = !att.mode; attSave();
+  $('attMode').textContent = att.mode ? '✅ 불참 표시 끄기' : '🚫 불참 표시 켜기';
+  $('attMode').classList.toggle('bg-rose-50', !!att.mode);
+  $('attMode').classList.toggle('border-rose-300', !!att.mode);
+  recChRender();
+});
 attInfo();
 
 /* 맥락 칸을 쉼표로 나눕니다 */
