@@ -2992,6 +2992,46 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
   <div id="mmFloatGrip" class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize touch-none" title="크기 조절"><svg viewBox="0 0 16 16" class="w-4 h-4 text-slate-400"><path d="M15 6 6 15M15 11l-4 4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></div>
 </div>
 
+<style>
+#tourArt svg{width:100%;height:170px;display:block;border-radius:14px;background:#f1f6fb}
+.tw-pop{animation:twPop .5s ease-out both}
+@keyframes twPop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.tw-blink{animation:twBlink 1.4s ease-in-out infinite}
+@keyframes twBlink{0%,100%{opacity:1}50%{opacity:.25}}
+.tw-ring{animation:twRing 1.8s ease-out infinite}
+@keyframes twRing{0%{r:10;opacity:.75}100%{r:26;opacity:0}}
+.tw-type{animation:twType 2.4s steps(20) infinite}
+@keyframes twType{0%{width:0}60%,100%{width:90px}}
+.tw-cursor{animation:twMove 2.6s ease-in-out infinite}
+@keyframes twMove{0%,15%{transform:translate(0,0)}45%,60%{transform:translate(96px,34px)}90%,100%{transform:translate(0,0)}}
+.tw-check path{stroke-dasharray:24;stroke-dashoffset:24;animation:twDraw 2.2s ease-in-out infinite}
+@keyframes twDraw{0%,20%{stroke-dashoffset:24}55%,85%{stroke-dashoffset:0}100%{stroke-dashoffset:24}}
+.tw-slide{animation:twSlide 2.8s ease-in-out infinite}
+@keyframes twSlide{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+#tourDots b{width:7px;height:7px;border-radius:50%;background:#cbd5e1;display:block}
+#tourDots b.on{background:#0f2747;width:18px;border-radius:999px}
+</style>
+<div id="tourWrap" class="hidden fixed inset-0 bg-slate-900/55 z-[80] flex items-center justify-center p-3">
+  <div id="tourCard" class="bg-white rounded-2xl w-full max-w-[560px] shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+    <div class="flex items-center gap-2 px-5 pt-4">
+      <span id="tourStep" class="text-xs font-bold text-slate-400"></span>
+      <button id="tourX" type="button" class="ml-auto text-slate-400 hover:text-slate-700 text-2xl leading-none" aria-label="닫기">&times;</button>
+    </div>
+    <div id="tourArt" class="px-5 pt-1"></div>
+    <div class="px-6 pb-2">
+      <h2 id="tourTitle" class="font-bold text-xl mb-1"></h2>
+      <div id="tourBody" class="text-sm text-slate-600 leading-relaxed"></div>
+      <button id="tourGo" type="button" class="hidden mt-3 border border-sky-400 bg-sky-50 hover:bg-sky-100 text-sky-800 rounded-lg px-3 py-2 text-sm font-bold"></button>
+    </div>
+    <div class="mt-auto flex items-center gap-2 px-5 py-4 border-t border-slate-100">
+      <div id="tourDots" class="flex gap-1.5"></div>
+      <button id="tourSkip" type="button" class="ml-auto text-xs text-slate-400 hover:text-slate-600">건너뛰기</button>
+      <button id="tourPrev" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-2 text-sm font-bold">← 이전</button>
+      <button id="tourNext" type="button" class="bg-[#0f2747] hover:bg-[#1b3a66] text-white rounded-lg px-4 py-2 text-sm font-bold">다음 →</button>
+    </div>
+  </div>
+</div>
+
 <div id="helpWrap" class="hidden fixed inset-0 bg-black/40 z-[70] flex items-start justify-center p-4 overflow-auto">
   <div class="bg-white rounded-2xl w-full max-w-2xl p-6 my-8 shadow-2xl">
     <div class="flex items-center gap-2 mb-1">
@@ -3040,6 +3080,7 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
 
     <div class="flex items-center gap-2 mt-5">
       <label class="flex items-center gap-1.5 text-xs text-slate-500"><input type="checkbox" id="helpNo" class="w-4 h-4"> 다음부터 이 안내 띄우지 않기</label>
+      <button id="helpTour" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-2 text-sm font-bold">🧭 그림으로 보는 사용법</button>
       <button id="helpClose" type="button" class="ml-auto bg-[#0f2747] text-white rounded-lg px-5 py-2 font-bold text-sm">시작하기</button>
     </div>
     <p class="text-[11px] text-slate-400 mt-2">이 안내는 언제든 오른쪽 위 <b>❓</b> 를 눌러 다시 볼 수 있습니다.</p>
@@ -9545,16 +9586,149 @@ renderAll();
       ta.remove();
     }
   };
-  $('helpBtn').addEventListener('click', open);
+  window.helpOpen = open;
+  $('helpBtn').addEventListener('click', () => { if (window.tourOpen) tourOpen(0); else open(); });
+  $('helpBtn').title = '사용법 보기';
   $('helpX').addEventListener('click', close);
   $('helpClose').addEventListener('click', close);
+  if ($('helpTour')) $('helpTour').addEventListener('click', () => { close(); try { tourOpen(0); } catch (e) {} });
   $('helpWrap').addEventListener('click', e => { if (e.target === $('helpWrap')) close(); });
   $('helpSet').addEventListener('click', () => { close(); try { $('setBtn').click(); } catch (e) {} });
   $('helpCopySync').addEventListener('click', () => copy(GS_SYNC, '①동기화용'));
   $('helpCopyRes').addEventListener('click', () => copy(GS_RES, '②상담신청용'));
+  /* 첫 실행에는 🧭 시작 가이드가 대신 뜹니다 */
+})();
+
+
+/* ===== 🧭 시작 가이드 — 처음 오신 분께 그림으로 설명합니다 ===== */
+(() => {
+  const K = 'gm-tour';
+  const win = (t, b) => `<rect x="0" y="0" width="520" height="170" fill="#f1f6fb"/>` +
+    `<rect x="30" y="18" width="460" height="134" rx="12" fill="#fff" stroke="#dbe3ec"/>` +
+    `<rect x="30" y="18" width="460" height="26" rx="12" fill="#0f2747"/><rect x="30" y="36" width="460" height="8" fill="#0f2747"/>` +
+    `<text x="44" y="36" fill="#fff" font-size="12" font-family="sans-serif">${t}</text>${b}`;
+  const T = [
+    { t: '교무실 도우미에 오신 걸 환영합니다', go: '',
+      d: '설치도, 가입도 없습니다. <b>이 페이지 하나</b>가 프로그램이에요.<br>적은 내용은 <b>이 기기(브라우저)</b>에 저장되고, 아무에게도 보이지 않습니다.<br><br>1분이면 둘러보기가 끝나요. <b>다음 →</b> 을 눌러 주세요.',
+      s: win('교무실 도우미', `<g class="tw-pop"><rect x="52" y="58" width="130" height="76" rx="10" fill="#fef9c3" stroke="#fde68a"/><text x="66" y="82" font-size="11" font-family="sans-serif" fill="#854d0e">📝 할 일</text><rect x="66" y="92" width="80" height="6" rx="3" fill="#e9d8a6"/><rect x="66" y="105" width="60" height="6" rx="3" fill="#e9d8a6"/></g>
+        <g class="tw-pop"><rect x="196" y="58" width="130" height="76" rx="10" fill="#dcfce7" stroke="#bbf7d0"/><text x="210" y="82" font-size="11" font-family="sans-serif" fill="#166534">📅 학사일정</text><rect x="210" y="92" width="90" height="6" rx="3" fill="#bbf7d0"/><rect x="210" y="105" width="56" height="6" rx="3" fill="#bbf7d0"/></g>
+        <g class="tw-pop"><rect x="340" y="58" width="130" height="76" rx="10" fill="#e0f2fe" stroke="#bae6fd"/><text x="354" y="82" font-size="11" font-family="sans-serif" fill="#075985">🎒 학생 기록</text><rect x="354" y="92" width="70" height="6" rx="3" fill="#bae6fd"/><rect x="354" y="105" width="94" height="6" rx="3" fill="#bae6fd"/></g>`) },
+    { t: '① 먼저 ⚙️ 설정에 내 정보를 넣어요', go: 'set',
+      d: '학교 이름·학년도·학급·담임 이름을 한 번만 넣으면,<br><b>조퇴증·결석신고서·생기부 기록</b>에 자동으로 들어갑니다.<br><br>오른쪽 위 <b>⚙️</b> 를 누르면 됩니다.',
+      s: win('⚙️ 설정', `<text x="52" y="66" font-size="11" font-family="sans-serif" fill="#64748b">학교</text><rect x="52" y="72" width="180" height="22" rx="6" fill="#f8fafc" stroke="#dbe3ec"/><rect x="60" y="80" width="0" height="7" rx="3" fill="#94a3b8" class="tw-type"/>
+        <text x="250" y="66" font-size="11" font-family="sans-serif" fill="#64748b">학급</text><rect x="250" y="72" width="90" height="22" rx="6" fill="#f8fafc" stroke="#dbe3ec"/>
+        <text x="52" y="116" font-size="11" font-family="sans-serif" fill="#64748b">담임 이름</text><rect x="52" y="122" width="140" height="22" rx="6" fill="#f8fafc" stroke="#dbe3ec"/>
+        <circle cx="430" cy="100" r="18" fill="#0f2747"/><text x="430" y="105" font-size="14" text-anchor="middle" fill="#fff">⚙️</text><circle cx="430" cy="100" r="10" fill="none" stroke="#0f2747" stroke-width="2" class="tw-ring"/>`) },
+    { t: '② 할 일을 적고, 체크리스트로 쪼개요', go: 'memo',
+      d: '할 일 탭에 적어 두면 홈 화면에도 함께 보입니다.<br>여러 줄을 적고 <b>☑ 체크리스트로</b> 를 누르면 줄마다 체크 칸이 생겨요.<br><b>한 일에는 줄이 그어지고</b>, 아래에 ☑ 1/4 처럼 진행률이 나옵니다.',
+      s: win('📝 할 일', `<rect x="52" y="58" width="416" height="80" rx="10" fill="#fef9c3" stroke="#fde68a"/>
+        <g font-family="sans-serif" font-size="12" fill="#854d0e">
+        <rect x="68" y="72" width="12" height="12" rx="3" fill="#fff" stroke="#d6bb6a"/><path class="tw-check" d="M70 78 l4 4 l7 -8" fill="none" stroke="#166534" stroke-width="2.5" stroke-linecap="round"/><text x="90" y="83">생기부 마감</text>
+        <rect x="68" y="94" width="12" height="12" rx="3" fill="#fff" stroke="#d6bb6a"/><text x="90" y="105">상담일지 제출</text>
+        <rect x="68" y="116" width="12" height="12" rx="3" fill="#fff" stroke="#d6bb6a"/><text x="90" y="127">교과세특 검토</text>
+        <text x="372" y="127" font-size="11" fill="#a16207">☑ 1/3</text></g>`) },
+    { t: '③ 엑셀을 올리면 표가 저절로 채워져요', go: 'cal',
+      d: '시간표·창체 일정·학생 명단·교직원 연락처는 <b>파일을 끌어다 놓기만</b> 하면 됩니다.<br>나이스나 학교에서 받은 엑셀을 그대로 올리시면 돼요.<br><br>올린 파일은 저장되지 않고, <b>읽은 내용만</b> 남습니다.',
+      s: win('📅 학사일정 · 시간표', `<g class="tw-slide"><rect x="60" y="48" width="86" height="60" rx="8" fill="#fff" stroke="#94a3b8"/><rect x="60" y="48" width="86" height="14" rx="8" fill="#16a34a"/><text x="72" y="80" font-size="10" font-family="sans-serif" fill="#475569">시간표.xlsx</text></g>
+        <path d="M160 92 L210 92" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 4"/><path d="M204 86 l8 6 l-8 6" fill="none" stroke="#94a3b8" stroke-width="2"/>
+        <g font-family="sans-serif" font-size="9" fill="#334155">
+        <rect x="224" y="52" width="244" height="94" rx="8" fill="#fff" stroke="#dbe3ec"/>
+        <rect x="224" y="52" width="244" height="18" rx="8" fill="#e0f2fe"/><text x="236" y="65">월 화 수 목 금</text>
+        <rect x="236" y="78" width="40" height="14" rx="3" fill="#dbeafe"/><rect x="284" y="78" width="40" height="14" rx="3" fill="#fde68a"/><rect x="332" y="78" width="40" height="14" rx="3" fill="#dcfce7"/><rect x="380" y="78" width="40" height="14" rx="3" fill="#fecdd3"/>
+        <rect x="236" y="100" width="40" height="14" rx="3" fill="#dcfce7"/><rect x="284" y="100" width="40" height="14" rx="3" fill="#dbeafe"/><rect x="332" y="100" width="40" height="14" rx="3" fill="#fde68a"/><rect x="380" y="100" width="40" height="14" rx="3" fill="#dbeafe"/>
+        <rect x="236" y="122" width="40" height="14" rx="3" fill="#fde68a"/><rect x="284" y="122" width="40" height="14" rx="3" fill="#fecdd3"/><rect x="332" y="122" width="40" height="14" rx="3" fill="#dbeafe"/><rect x="380" y="122" width="40" height="14" rx="3" fill="#dcfce7"/></g>`) },
+    { t: '④ 학생 명단을 넣으면 모든 게 쉬워져요', go: 'records',
+      d: '학생 탭에 명단을 올리면 <b>상담·조퇴증·기록·결석신고서</b>에서 이름을 고르기만 하면 됩니다.<br>학생 한 명을 누르면 그 아이의 모든 기록이 한 화면에 모입니다.',
+      s: win('🎒 학생', `<rect x="52" y="54" width="150" height="90" rx="10" fill="#fff" stroke="#dbe3ec"/>
+        <g font-family="sans-serif" font-size="10" fill="#334155">
+        <rect x="62" y="64" width="130" height="18" rx="5" fill="#e0f2fe"/><text x="72" y="77">1701 홍길동</text>
+        <rect x="62" y="86" width="130" height="18" rx="5" fill="#f8fafc"/><text x="72" y="99">1702 김영희</text>
+        <rect x="62" y="108" width="130" height="18" rx="5" fill="#f8fafc"/><text x="72" y="121">1703 박민수</text></g>
+        <rect x="218" y="54" width="250" height="90" rx="10" fill="#fff" stroke="#dbe3ec"/>
+        <g font-family="sans-serif" font-size="10" fill="#475569">
+        <text x="232" y="74" font-size="12" fill="#0f2747">홍길동</text>
+        <rect x="232" y="82" width="110" height="9" rx="4" fill="#dcfce7"/><text x="238" y="90" font-size="8" fill="#166534">상담 2건</text>
+        <rect x="232" y="96" width="140" height="9" rx="4" fill="#fde68a"/><text x="238" y="104" font-size="8" fill="#854d0e">조퇴 1건</text>
+        <rect x="232" y="110" width="170" height="9" rx="4" fill="#e0f2fe"/><text x="238" y="118" font-size="8" fill="#075985">생기부 메모 3건</text></g>`) },
+    { t: '⑤ 생기부 기록은 메모만 적으면 돼요', go: 'rec',
+      d: '기록 작성 탭에서 <b>자율·자치 / 동아리 / 진로 / 교과세특</b>을 골라 적습니다.<br>창체 일정을 올려 두면 활동을 <b>버튼으로 골라</b> 문장에 넣을 수 있고,<br>출결 파일을 올리면 <b>결석한 학생은 그 활동이 잠깁니다.</b>',
+      s: win('✏️ 기록 작성', `<g font-family="sans-serif" font-size="10">
+        <rect x="52" y="54" width="120" height="20" rx="10" fill="#0f2747"/><text x="68" y="68" fill="#fff">🌱 자율·자치</text>
+        <rect x="180" y="54" width="90" height="20" rx="10" fill="#fff" stroke="#dbe3ec"/><text x="196" y="68" fill="#64748b">🎨 동아리</text>
+        <rect x="52" y="84" width="180" height="22" rx="6" fill="#dcfce7" stroke="#86efac"/><text x="62" y="99" fill="#166534">9/1 학급자치회</text>
+        <rect x="244" y="84" width="224" height="22" rx="6" fill="#fff1f2" stroke="#fecdd3"/><text x="254" y="99" fill="#be123c">9/8 학교폭력예방교육 · 결석</text>
+        <line x1="246" y1="95" x2="466" y2="95" stroke="#fda4af" stroke-width="1.5"/>
+        <rect x="52" y="116" width="416" height="28" rx="6" fill="#f8fafc" stroke="#dbe3ec"/><text x="62" y="134" fill="#94a3b8">학급자치회(2026.9.1) 활동에서 …</text></g>`) },
+    { t: '⑥ 조퇴증·상담은 학생이 폰으로 신청해요', go: 'pass',
+      d: '구글 시트와 한 번 연결하면(원하는 분만, 10분) 이런 게 됩니다.<br>• 학생이 <b>폰으로 조퇴·외출 신청</b> → 선생님이 승인<br>• 학생 폰에 <b>그 시간만 유효한 티켓</b>이 뜨고, 시간이 지나면 자동 만료<br>• 상담 신청도 같은 방식으로 받을 수 있어요.',
+      s: win('🎫 모바일 조퇴증', `<rect x="186" y="34" width="148" height="110" rx="12" fill="#0f2747"/>
+        <rect x="194" y="42" width="132" height="94" rx="8" fill="#fff"/>
+        <g font-family="sans-serif">
+        <rect x="194" y="42" width="132" height="22" rx="8" fill="#0f2747"/><text x="206" y="57" font-size="10" fill="#fff">조퇴증</text>
+        <rect x="206" y="72" width="44" height="12" rx="6" fill="#dcfce7"/><text x="212" y="81" font-size="7" fill="#166534">유효함</text>
+        <text x="206" y="99" font-size="11" fill="#0f2747">홍길동</text>
+        <text x="206" y="116" font-size="13" fill="#0f2747" class="tw-blink">13:42:08</text>
+        <rect x="206" y="122" width="108" height="5" rx="3" fill="#10b981"/></g>`) },
+    { t: '⑦ 한 달에 한 번은 백업해 주세요', go: 'set',
+      d: '브라우저 기록을 지우면 저장한 내용이 사라집니다.<br><b>⚙️ 설정 → 백업 파일 저장</b> 으로 파일 하나만 받아 두세요.<br><br>휴대폰에서도 같은 내용을 보고 싶으면 <b>로그인</b>을 쓰시면 됩니다.<br>(로그인 없이도 모든 기능은 그대로 됩니다)',
+      s: win('☁️ 백업 · 동기화', `<g font-family="sans-serif" font-size="10" fill="#334155">
+        <rect x="60" y="56" width="150" height="84" rx="10" fill="#fff" stroke="#dbe3ec"/><text x="74" y="78">💻 이 컴퓨터</text><rect x="74" y="88" width="110" height="8" rx="4" fill="#e2e8f0"/><rect x="74" y="102" width="86" height="8" rx="4" fill="#e2e8f0"/>
+        <path d="M222 98 L288 98" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 5" class="tw-blink"/><text x="238" y="88" font-size="9" fill="#0284c7">동기화</text>
+        <rect x="300" y="56" width="110" height="84" rx="12" fill="#0f2747"/><rect x="306" y="62" width="98" height="72" rx="8" fill="#fff"/><text x="322" y="92" font-size="9">📱 휴대폰</text><rect x="318" y="100" width="70" height="7" rx="3" fill="#e2e8f0"/><rect x="318" y="112" width="48" height="7" rx="3" fill="#e2e8f0"/></g>`) },
+    { t: '준비 끝! 이제 시작해 볼까요', go: '',
+      d: '막히면 언제든 오른쪽 위 <b>❓</b> 를 눌러 이 안내를 다시 볼 수 있습니다.<br>연동·설정처럼 자세한 설명이 필요하면 아래 버튼을 눌러 주세요.<br><br><button id="tourHelp" type="button" class="border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg px-3 py-2 text-sm font-bold">📖 자세한 설명서 열기</button>',
+      s: win('🌱 교무실 도우미', `<g class="tw-pop"><circle cx="260" cy="92" r="42" fill="#dcfce7"/><text x="260" y="104" font-size="34" text-anchor="middle">🌱</text></g>
+        <text x="260" y="150" font-size="11" font-family="sans-serif" fill="#64748b" text-anchor="middle">오늘도 차근차근</text>`) }
+  ];
+  let i = 0;
+  const $$ = id => document.getElementById(id);
+  const wrap = $$('tourWrap'); if (!wrap) return;
+  function draw() {
+    const s = T[i];
+    $$('tourStep').textContent = `${i + 1} / ${T.length}`;
+    $$('tourArt').innerHTML = `<svg viewBox="0 0 520 170" preserveAspectRatio="xMidYMid meet">${s.s}</svg>`;
+    $$('tourTitle').textContent = s.t;
+    $$('tourBody').innerHTML = s.d;
+    const go = $$('tourGo');
+    go.classList.toggle('hidden', !s.go);
+    if (s.go) go.textContent = '👉 지금 열어보기';
+    go.onclick = () => { close(); try { document.querySelector(`.tab-btn[data-tab="${s.go}"]`).click(); } catch (e) {} try { if (s.go === 'set') $$('setBtn').click(); } catch (e) {} };
+    $$('tourPrev').disabled = i === 0;
+    $$('tourPrev').classList.toggle('opacity-40', i === 0);
+    $$('tourNext').textContent = i === T.length - 1 ? '시작하기 ✓' : '다음 →';
+    const d = $$('tourDots'); d.innerHTML = '';
+    T.forEach((_, k) => { const b = document.createElement('b'); if (k === i) b.className = 'on'; b.style.cursor = 'pointer'; b.onclick = () => { i = k; draw(); }; d.appendChild(b); });
+    const hb = $$('tourHelp');
+    if (hb) hb.onclick = () => { close(); try { window.helpOpen ? window.helpOpen() : $$('helpWrap').classList.remove('hidden'); } catch (e) {} };
+    $$('tourCard').scrollTop = 0;
+  }
+  function open(k) { i = k || 0; wrap.classList.remove('hidden'); draw(); }
+  function close() { wrap.classList.add('hidden'); try { localStorage.setItem(K, '1'); } catch (e) {} }
+  $$('tourNext').addEventListener('click', () => { if (i < T.length - 1) { i++; draw(); } else close(); });
+  $$('tourPrev').addEventListener('click', () => { if (i > 0) { i--; draw(); } });
+  $$('tourX').addEventListener('click', close);
+  $$('tourSkip').addEventListener('click', close);
+  wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+  document.addEventListener('keydown', e => {
+    if (wrap.classList.contains('hidden')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight') { if (i < T.length - 1) { i++; draw(); } }
+    if (e.key === 'ArrowLeft') { if (i > 0) { i--; draw(); } }
+  });
+  window.tourOpen = open;
+  /* 로그인 화면이 떠 있으면 기다렸다가, 들어온 뒤에 한 번만 띄웁니다 */
   let seen = '1';
-  try { seen = localStorage.getItem(KEY); } catch (e) {}
-  if (!seen) setTimeout(open, 600);
+  try { seen = localStorage.getItem(K); } catch (e) {}
+  if (!seen) {
+    let n = 0;
+    const tm = setInterval(() => {
+      n++;
+      const lk = document.getElementById('lock');
+      const locked = document.documentElement.classList.contains('fb-lock') || (lk && lk.offsetParent !== null);
+      if (!locked) { clearInterval(tm); setTimeout(() => open(0), 500); }
+      if (n > 600) clearInterval(tm);
+    }, 500);
+  }
 })();
 
 /* 🛠️ 상담 신청 설정 안내 — 코드 복사 */
