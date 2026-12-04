@@ -745,6 +745,20 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
         <div id="recRostChips" class="basis-full flex gap-1.5 flex-wrap"></div>
       </div>
     </div>
+    <div id="attBox" class="hidden bg-white rounded-xl border border-slate-200 p-4 mt-5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h3 class="font-bold">📋 출결 반영</h3>
+        <span class="text-xs text-slate-500 mr-auto">출결 파일을 올리면 <b>그날 결석한 학생</b>은 그 활동을 고를 수 없게 됩니다.</span>
+        <label class="border border-sky-400 bg-sky-50 hover:bg-sky-100 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer">📂 출결 파일 올리기<input id="attFile" type="file" accept=".xlsx,.xls,.csv" class="hidden"></label>
+        <button id="attManual" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5 text-xs font-bold">✍️ 직접 입력</button>
+        <button id="attClear" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5 text-xs">🗑️ 지우기</button>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap mt-2 text-xs">
+        <label class="flex items-center gap-1.5"><input type="checkbox" id="attPartial" class="w-4 h-4"> 지각·조퇴·결과도 참여 못 한 것으로 보기</label>
+        <span id="attInfo" class="text-slate-600"></span>
+      </div>
+      <p id="attWarn" class="text-xs font-bold text-rose-600 mt-2"></p>
+    </div>
     <div id="recCh" class="hidden bg-white rounded-xl border border-slate-200 p-4 mt-5"></div>
     <div class="grid lg:grid-cols-[240px_1fr] gap-5 mt-5">
       <div id="recList" class="bg-white rounded-xl border border-slate-200 p-2 max-h-[70vh] overflow-y-auto"></div>
@@ -5883,7 +5897,11 @@ const chDot = d => { const [y, m, dd] = String(d).split('-'); return `${y}.${+m}
 const chTag = e => `${e.name}(${chDot(e.date)})`;
 function recChRender() {
   const box = $('recCh'); if (!box) return; box.innerHTML = '';
-  box.classList.toggle('hidden', recType !== '자율·자치'); if (recType !== '자율·자치') return;
+  const onCh = recType === '자율·자치';
+  box.classList.toggle('hidden', !onCh);
+  if ($('attBox')) $('attBox').classList.toggle('hidden', !onCh);
+  if (!onCh) return;
+  const curP = recPeople().find(x => x.id === recStu), curNo = curP ? curP.no : '';
   const seen = new Set(), ev = []; Object.values(ch.sheets || {}).forEach(a => (a || []).forEach(e => { if (e.area !== '자율·자치') return; const k = `${e.date}|${e.name}`; if (!seen.has(k)) { seen.add(k); ev.push(e); } }));
   ev.sort((a, b) => a.date.localeCompare(b.date)); const t = ymd(now);
   const head = el('div', 'flex items-center gap-2 flex-wrap mb-2'); head.append(el('h3', 'font-bold', '🌱 자율·자치 일정'), el('span', 'text-xs text-slate-500 mr-auto', ev.length ? `${ev.length}개 · 한 번 누르면 ✓ 선택, 다시 누르면 취소 · "활동명(2026.8.24)" 형태로 들어가 AI가 문장 앞에 그대로 씁니다` : ''));
@@ -5892,11 +5910,15 @@ function recChRender() {
   const g = el('div', 'grid gap-1.5 max-h-52 overflow-y-auto pr-1'); g.style.gridTemplateColumns = 'repeat(auto-fill,minmax(220px,1fr))';
   ev.forEach(e => {
     const past = e.date < t, isT = e.date === t, md = e.date.slice(5).replace('-', '/'), dw = '일월화수목금토'[new Date(e.date + 'T00:00:00').getDay()];
-    const b = el('button', `text-left text-xs rounded-lg border px-2.5 py-1.5 ${isT ? 'border-sky-400 bg-sky-50' : past ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-emerald-200 bg-emerald-50'}`); b.type = 'button';
-    b.dataset.tag = chTag(e); b.title = '한 번 누르면 넣고, 다시 누르면 뺍니다.';
-    b.append(el('span', 'font-bold mr-1', `${md}(${dw})`), el('span', '', e.name), e.per ? el('span', 'text-slate-400 ml-1', `${e.per}교시`) : el('span'), el('span', 'ml-1 chk', ''));
+    const miss = curNo ? attBlocked(curNo, e.date) : '';
+    const b = el('button', `text-left text-xs rounded-lg border px-2.5 py-1.5 ${miss ? 'border-rose-200 bg-rose-50 text-rose-400 line-through' : isT ? 'border-sky-400 bg-sky-50' : past ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-emerald-200 bg-emerald-50'}`); b.type = 'button';
+    b.dataset.tag = chTag(e); b.dataset.miss = miss || '';
+    b.title = miss ? `이 학생은 그날 ${miss} 이라 고를 수 없습니다.` : '한 번 누르면 넣고, 다시 누르면 뺍니다.';
+    b.append(el('span', 'font-bold mr-1', `${md}(${dw})`), el('span', '', e.name), e.per ? el('span', 'text-slate-400 ml-1', `${e.per}교시`) : el('span'),
+      miss ? el('span', 'ml-1 font-bold not-italic no-underline', `· ${miss}`) : el('span'), el('span', 'ml-1 chk', ''));
     b.onclick = () => {
       if ($('recAiCtx').disabled) { alert('왼쪽에서 학생을 먼저 선택하세요.'); return; }
+      if (b.dataset.miss) { alert(`${curP ? curP.name + ' 학생은 ' : ''}그날 ${b.dataset.miss}(으)로 참여하지 않았습니다.\n\n출결을 잘못 읽었다면 📋 출결 반영에서 고칠 수 있습니다.`); return; }
       const tag = b.dataset.tag, parts = chParts($('recAiCtx').value);
       const i = parts.indexOf(tag);
       if (i >= 0) parts.splice(i, 1); else parts.push(tag);      /* 한 번 더 누르면 뺍니다 */
@@ -5906,8 +5928,132 @@ function recChRender() {
     g.appendChild(b);
   });
   box.appendChild(g);
+  /* 이미 넣어 둔 활동 중 결석한 날이 있으면 알려 주고 한 번에 뺄 수 있게 합니다 */
+  const w = $('attWarn');
+  if (w) {
+    const bad = curNo ? ev.filter(e => attBlocked(curNo, e.date)).map(chTag).filter(tg => chParts($('recAiCtx').value).includes(tg)) : [];
+    w.innerHTML = '';
+    if (bad.length) {
+      w.append(el('span', '', `⚠️ 결석한 날의 활동 ${bad.length}개가 맥락에 들어 있습니다. `));
+      const btn = el('button', 'underline font-bold', '빼기');
+      btn.type = 'button';
+      btn.onclick = () => {
+        $('recAiCtx').value = chParts($('recAiCtx').value).filter(x => !bad.includes(x)).join(', ');
+        $('recAiCtx').dispatchEvent(new Event('input')); recChRender();
+      };
+      w.appendChild(btn);
+    }
+  }
   chMark();
 }
+
+/* ===== 📋 출결 반영 — 그날 결석한 학생은 그 자율·자치 활동을 고를 수 없게 합니다 ===== */
+let att = (() => { const v = jl('gm-att'); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; })() || { map: {}, partial: false };
+if (!att.map || typeof att.map !== 'object') att.map = {};
+const attSave = () => store('gm-att', att);
+const attNo = n => String(n == null ? '' : n).replace(/\D/g, '');
+/* 학년도 기준으로 연도를 보충합니다 (3월~12월은 학년도, 1~2월은 다음 해) */
+function attYear(m) { const y = +(cfg.year || new Date().getFullYear()); return m >= 3 ? y : y + 1; }
+function attDay(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date) return ymd(v);
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})[-.\/년\s]+(\d{1,2})[-.\/월\s]+(\d{1,2})/);
+  if (m) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+  m = s.match(/^(\d{1,2})[-.\/월\s]+(\d{1,2})/);
+  if (m) return `${attYear(+m[1])}-${pad(+m[1])}-${pad(+m[2])}`;
+  if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  if (/^\d{5}$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + (+s) * 86400000); return ymd(new Date(d.getTime() + d.getTimezoneOffset() * 60000)); }
+  return '';
+}
+const ATT_BAD = /결석|결|무단|미인정|불참|×|x|X|○/;
+const ATT_PART = /지각|조퇴|결과|早/;
+function attMark(cell) {
+  const s = String(cell == null ? '' : cell).trim();
+  if (!s) return '';
+  if (ATT_PART.test(s)) return s.length > 6 ? '지각·조퇴' : s;
+  if (ATT_BAD.test(s)) return s.length > 6 ? '결석' : s;
+  return '';
+}
+function attBlocked(no, date) {
+  const r = (att.map[attNo(no)] || {})[date];
+  if (!r) return '';
+  if (ATT_PART.test(r) && !ATT_BAD.test(r)) return att.partial ? r : '';
+  return r;
+}
+function attCount() {
+  let people = 0, days = 0;
+  Object.keys(att.map).forEach(k => { const n = Object.keys(att.map[k] || {}).length; if (n) { people++; days += n; } });
+  return { people, days };
+}
+function attInfo() {
+  const c = attCount(), e = $('attInfo'); if (!e) return;
+  e.textContent = c.people ? `읽은 출결: ${c.people}명 · ${c.days}건` : '아직 올린 출결이 없습니다.';
+}
+/* 엑셀 읽기 — 가로형(날짜가 열로 있는 표)과 세로형(학번·이름·날짜 한 줄씩) 둘 다 됩니다 */
+function attLoad(rows) {
+  const map = {};
+  let head = -1, cNo = -1, cNm = -1, cDt = -1, cTp = -1, dateCols = [];
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const r = (rows[i] || []).map(x => String(x == null ? '' : x).trim());
+    const no = r.findIndex(x => /학번|번호/.test(x)), nm = r.findIndex(x => /이름|성명/.test(x));
+    if (no < 0 && nm < 0) continue;
+    head = i; cNo = no; cNm = nm;
+    cDt = r.findIndex(x => /날짜|일자|결석일/.test(x));
+    cTp = r.findIndex(x => /구분|사유|유형|출결/.test(x));
+    r.forEach((x, j) => { if (j === cNo || j === cNm || j === cDt || j === cTp) return; const d = attDay(x); if (d) dateCols.push([j, d]); });
+    break;
+  }
+  if (head < 0) return 0;
+  let n = 0;
+  for (let i = head + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const no = attNo(cNo >= 0 ? r[cNo] : '');
+    if (!no) continue;
+    if (cDt >= 0) {                       /* 세로형 */
+      const d = attDay(r[cDt]); if (!d) continue;
+      const t = attMark(cTp >= 0 ? r[cTp] : '결석') || '결석';
+      (map[no] = map[no] || {})[d] = t; n++;
+    } else {                              /* 가로형 */
+      dateCols.forEach(([j, d]) => { const t = attMark(r[j]); if (t) { (map[no] = map[no] || {})[d] = t; n++; } });
+    }
+  }
+  if (!n) return 0;
+  Object.keys(map).forEach(k => { att.map[k] = Object.assign(att.map[k] || {}, map[k]); });
+  attSave(); return n;
+}
+if ($('attFile')) $('attFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    let total = 0;
+    wb.SheetNames.forEach(nm => { total += attLoad(XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' })); });
+    attInfo(); recChRender();
+    alert(total ? `출결 ${total}건을 읽었습니다.\n학생을 고르면 결석한 날의 활동이 잠깁니다.` :
+      '읽을 수 있는 출결을 찾지 못했습니다.\n\n표 안에 "학번"과 날짜(또는 "날짜") 칸이 있어야 합니다.\n✍️ 직접 입력으로 넣으셔도 됩니다.');
+  } catch (err) { alert('파일을 읽지 못했습니다: ' + err.message); }
+});
+if ($('attManual')) $('attManual').addEventListener('click', () => {
+  const cur = Object.keys(att.map).slice(0, 200).flatMap(k => Object.keys(att.map[k]).map(d => `${k} ${d} ${att.map[k][d]}`)).join('\n');
+  const v = prompt('한 줄에 하나씩: 학번 날짜 구분\n예) 1701 2026-09-01 결석\n(비우고 확인하면 모두 지웁니다)', cur);
+  if (v === null) return;
+  att.map = {};
+  v.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => {
+    const p = line.split(/[\s,\t]+/), no = attNo(p[0]), d = attDay(p[1]);
+    if (no && d) (att.map[no] = att.map[no] || {})[d] = p[2] || '결석';
+  });
+  attSave(); attInfo(); recChRender();
+});
+if ($('attClear')) $('attClear').addEventListener('click', () => {
+  if (!confirm('올린 출결 자료를 모두 지울까요?')) return;
+  att.map = {}; attSave(); attInfo(); recChRender();
+});
+if ($('attPartial')) {
+  $('attPartial').checked = !!att.partial;
+  $('attPartial').addEventListener('change', () => { att.partial = $('attPartial').checked; attSave(); recChRender(); });
+}
+attInfo();
+
 /* 맥락 칸을 쉼표로 나눕니다 */
 const chParts = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
 /* 지금 맥락 칸에 들어 있는 활동에 표시를 해 줍니다 */
