@@ -579,10 +579,11 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
   <section id="tab-memo" class="tab-panel hidden">
 <div class="desk-page-intro" data-tone="0"><span class="desk-page-icon" aria-hidden="true">📝</span><div><h2>할 일</h2><p>잊지 않도록 오늘의 일을 가볍게 적어 두어요.</p></div><span class="desk-page-doodle" aria-hidden="true">✿ · ✧</span></div>
     <form id="mmForm" class="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap gap-3 items-end">
-      <label class="text-sm flex-1 min-w-[240px]">새 업무 메모<textarea id="mmText" required maxlength="1000" rows="3" placeholder="예: 금요일까지 상담일지 제출 (Enter로 줄바꿈, Ctrl+Enter로 추가)" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm resize-y"></textarea></label>
+      <label class="text-sm flex-1 min-w-[240px]">새 업무 메모<textarea id="mmText" required maxlength="1000" rows="3" placeholder="예: 금요일까지 상담일지 제출 · 줄마다 [ ] 를 붙이면 체크리스트가 됩니다 (Enter로 줄바꿈, Ctrl+Enter로 추가)" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm resize-y"></textarea></label>
       <select id="mmCat" class="border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm"><option value="">분류 없음</option><option value="담임">🧑‍🏫 담임</option><option value="수업">📚 수업</option><option value="업무">💼 업무</option></select>
       <input id="mmDue" type="date" title="마감일" class="border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm">
       <div id="mmColors" class="flex gap-1.5 flex-wrap pb-2.5 max-w-[220px]" role="group" aria-label="메모 색상"></div>
+      <button id="mmCkBtn" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-2.5 text-sm font-bold" title="줄마다 체크 칸을 붙여 체크리스트로 만듭니다">☑ 체크리스트로</button>
       <button class="bg-[#0f2747] hover:bg-[#1b3a66] text-white font-bold rounded-lg px-5 py-2.5">추가</button>
     </form>
     <div class="mt-3"><button id="mmWinBtn2" type="button" class="border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5 text-xs font-bold">📌 메모 창 띄우기</button> <span class="text-xs text-slate-500">화면 위에 띄워 두고 다른 탭을 보면서 쓸 수 있습니다. 위치는 끌어서 옮기고, 끈 자리를 기억합니다.</span></div>
@@ -4771,6 +4772,53 @@ function chips(box, items, cur, set) {
     b.onclick = () => { set(k); renderMemos(); }; box.appendChild(b);
   });
 }
+
+if ($('mmCkBtn')) $('mmCkBtn').addEventListener('click', () => {
+  const t = $('mmText');
+  if (!t.value.trim()) { t.value = '[ ] '; t.focus(); return; }
+  t.value = ckMake(t.value); t.focus();
+});
+/* ===== ☑ 메모 안 체크리스트 — "[ ] 할 일" 줄을 체크박스로 보여 줍니다 ===== */
+const CK_RE = /^(\s*)(?:[-*·]\s*)?\[([ xX✓])\]\s?(.*)$/;
+const ckHas = t => String(t || '').split('\n').some(l => CK_RE.test(l));
+function ckStats(t) {
+  let all = 0, on = 0;
+  String(t || '').split('\n').forEach(l => { const m = l.match(CK_RE); if (m) { all++; if (m[2] !== ' ') on++; } });
+  return { all, on };
+}
+/* 줄 단위로 체크 상태를 뒤집습니다 */
+function ckToggle(m, idx) {
+  const lines = String(m.text || '').split('\n'), g = (lines[idx] || '').match(CK_RE);
+  if (!g) return;
+  lines[idx] = `${g[1]}[${g[2] === ' ' ? 'x' : ' '}] ${g[3]}`;
+  m.text = lines.join('\n');
+  store(MEMO_KEY, memos); renderMemos(); try { renderDash(); } catch (e) {}
+}
+/* 메모 본문을 체크리스트로 그립니다 */
+function ckBody(m, dk) {
+  const wrap = el('div', 'flex flex-col gap-1 flex-1');
+  String(m.text || '').split('\n').forEach((line, i) => {
+    const g = line.match(CK_RE);
+    if (!g) { if (line.trim()) wrap.appendChild(el('p', `text-sm font-bold whitespace-pre-wrap break-words ${m.done ? 'line-through' : ''}`, line)); return; }
+    const on = g[2] !== ' ';
+    const lab = el('label', 'flex items-start gap-2 cursor-pointer');
+    const cb = el('input'); cb.type = 'checkbox'; cb.checked = on; cb.className = 'mt-0.5 w-4 h-4 shrink-0';
+    cb.onchange = () => ckToggle(m, i);
+    lab.append(cb, el('span', `text-sm whitespace-pre-wrap break-words ${on ? 'line-through ' + (dk ? 'opacity-60' : 'text-slate-500') : ''}`, g[3]));
+    wrap.appendChild(lab);
+  });
+  return wrap;
+}
+/* 줄들을 체크리스트 모양으로 바꿔 줍니다 */
+function ckMake(v) {
+  return String(v || '').split('\n').map(l => {
+    const t = l.trim();
+    if (!t) return l;
+    if (CK_RE.test(l)) return l;
+    return '[ ] ' + t.replace(/^[-*·]\s*/, '');
+  }).join('\n');
+}
+
 function memoEditCard(m) {
   const card = el('div', `rounded-lg p-4 shadow-sm flex flex-col gap-2 ring-2 ring-slate-700 ${MC[m.color] || MC.y}`);
   const ta = el('textarea', 'w-full border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white resize-y');
@@ -4787,6 +4835,10 @@ function memoEditCard(m) {
   Object.keys(MC).forEach(k => { const b = el('button'); b.type = 'button'; b.dataset.c = k; b.title = MNAME[k] || ''; b.setAttribute('aria-label', MNAME[k] || '색상 선택'); b.onclick = () => { color = k; paint(); }; cols.appendChild(b); });
   paint();
   const btns = el('div', 'flex gap-2 justify-end items-center');
+  const mk = el('button', `text-xs underline mr-auto ${mSub(m.color)}`, '☑ 체크리스트로');
+  mk.type = 'button'; mk.title = '줄마다 체크 칸을 붙입니다';
+  mk.onclick = () => { ta.value = ckMake(ta.value); ta.focus(); };
+  btns.appendChild(mk);
   const cancel = el('button', 'text-xs border border-slate-300 bg-white hover:bg-slate-50 rounded-lg px-3 py-1.5', '취소');
   cancel.type = 'button'; cancel.onclick = () => { mmEdit = ''; renderMemos(); };
   const save = el('button', 'text-xs bg-[#0f2747] hover:bg-[#1b3a66] text-white font-bold rounded-lg px-3 py-1.5', '저장');
@@ -4833,9 +4885,10 @@ function renderMemos() {
     const lab = el('label', 'flex items-start gap-2 cursor-pointer');
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = m.done; cb.className = 'mt-1 w-4 h-4';
     cb.onchange = () => { m.done = cb.checked; store(MEMO_KEY, memos); renderMemos(); renderDash(); };
-    lab.append(cb, el('span', `text-sm whitespace-pre-wrap break-words ${m.done ? 'line-through' : ''}`, m.text));
+    if (ckHas(m.text)) { lab.append(cb, ckBody(m, dk)); } else lab.append(cb, el('span', `text-sm whitespace-pre-wrap break-words ${m.done ? 'line-through' : ''}`, m.text));
     const foot = el('div', `flex items-center justify-between text-xs ${mSub(m.color)}`);
-    const late = m.due && m.due < t && !m.done, meta = [m.cat ? `${CEMO[m.cat] || ''} ${m.cat}` : '', m.due ? '마감 ' + m.due.slice(5).replace('-', '/') : ''].filter(Boolean).join(' · ');
+    const st = ckStats(m.text);
+    const late = m.due && m.due < t && !m.done, meta = [st.all ? `☑ ${st.on}/${st.all}` : '', m.cat ? `${CEMO[m.cat] || ''} ${m.cat}` : '', m.due ? '마감 ' + m.due.slice(5).replace('-', '/') : ''].filter(Boolean).join(' · ');
     const pinned = mwPinId() === m.id;
     const pin = el('button', pinned ? 'font-bold' : (dk ? 'hover:text-amber-200' : 'hover:text-amber-600'), pinned ? '📌 고정됨' : '📌 고정'); pin.type = 'button';
     pin.title = '화면에 띄워 놓는 창에 이 메모 하나만 크게 보여 줍니다.';
