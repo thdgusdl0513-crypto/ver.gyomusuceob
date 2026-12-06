@@ -3170,7 +3170,7 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
       <button class="fbLink" id="fbSkip" type="button" style="background:#f1f5f9;border-color:#dbe3ec;color:#475569">💻 로그인 없이 이 기기에서만 쓰기</button>
     </div>
     <details id="fbCfg">
-      <summary>⚙️ 파이어베이스 설정 (이미 연결됨 · 보통 열 필요 없습니다) (처음 한 번만)</summary>
+      <summary>⚙️ 파이어베이스 설정 (처음 한 번만)</summary>
       <label>웹 API 키<input id="fbKey" type="text" placeholder="AIza..."></label>
       <label>프로젝트 ID<input id="fbProj" type="text" placeholder="my-project-id"></label>
       <button class="fbLink" id="fbSaveCfg" type="button">💾 저장</button>
@@ -3184,7 +3184,7 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
       <button class="fbLink" id="fbReset" type="button">비밀번호 찾기</button>
     </div>
     <details id="fbCfg">
-      <summary>⚙️ 파이어베이스 설정 (이미 연결됨 · 보통 열 필요 없습니다) (처음 한 번만)</summary>
+      <summary>⚙️ 파이어베이스 설정 (처음 한 번만)</summary>
       <label>웹 API 키<input id="fbKey" placeholder="AIza..."></label>
       <label>프로젝트 ID<input id="fbProj" placeholder="my-project-id"></label>
       <button class="fbLink" id="fbSaveCfg" type="button">저장</button>
@@ -6601,14 +6601,24 @@ async function clAsk(prompt, tries) {
       return clAsk(prompt, (tries || 0) + 1);
     }
     if (r.status === 401) throw new Error('API 키가 올바르지 않습니다. console.anthropic.com 에서 키를 다시 확인해 주세요.');
-    if (r.status === 400 && /model/i.test(m)) {
-      const l = await clList().catch(() => []), p = clPick(l);
-      if (p && p !== model) { gemC.model = p; aiSave(); gemUI(); gemMsg(`모델을 "${p}"(으)로 자동 변경했습니다. 다시 눌러 주세요.`, true); }
-      throw new Error(`모델 "${model}"을(를) 쓸 수 없습니다. 모델 목록 불러오기로 고르세요.`);
+    if (r.status === 404 || (r.status === 400 && /model/i.test(m))) {
+      /* 쓸 수 있는 모델로 자동으로 바꿔 한 번 더 해 봅니다 */
+      const l = await clList().catch(() => []);
+      const tried = (window.__clTried = window.__clTried || []);
+      tried.push(model);
+      const next = l.filter(x => !tried.includes(x)).sort((a, b) => (/sonnet/.test(b) ? 2 : /haiku/.test(b) ? 1 : 0) - (/sonnet/.test(a) ? 2 : /haiku/.test(a) ? 1 : 0) || b.localeCompare(a))[0];
+      if (next) {
+        gemC.model = next; if (aiWho === 'claude') gem = gemC;
+        aiSave(); gemUI();
+        gemMsg(`"${model}"은(는) 이 키로 쓸 수 없어 "${next}"(으)로 바꿔 다시 해 봅니다…`, true);
+        return clAsk(prompt, tries);
+      }
+      throw new Error(`쓸 수 있는 모델을 찾지 못했습니다. (${m})\n모델 이름 칸을 눌러 목록에서 직접 골라 주세요.`);
     }
     if (r.status === 429) throw new Error('이 키의 사용량 한도를 넘었습니다. 콘솔에서 잔액·한도를 확인하거나 잠시 뒤 다시 눌러 주세요.');
     throw new Error(m);
   }
+  window.__clTried = [];
   const t = (j.content || []).map(c => c.text || '').join('').trim();
   if (!t) throw new Error('AI가 빈 답을 보냈습니다. 다시 시도해 주세요.');
   return t;
@@ -9296,7 +9306,7 @@ async function syncReq(method, payload) {
 }
 /* ===== 🔐 파이어베이스 로그인 (선생님마다 자기 교무수첩) =====
    아래 FB_PRESET 에 apiKey·projectId 를 적어 두면 동료 선생님은 설정 없이 바로 로그인만 하면 됩니다. */
-const FB_PRESET = { apiKey: 'AIzaSyBbdo0M4cJGp_SzfE5ZLwX9DwWhFQXN9dg', projectId: 'gyomusil-bdf88' };   /* 공용 저장소: 받는 분은 회원가입만 하면 됩니다 */
+const FB_PRESET = { apiKey: '', projectId: '' };   /* 각 선생님이 자기 파이어베이스를 만들어 넣습니다 */
 const FB_CFG_KEY = 'gm-fb', FB_SES_KEY = 'gm-fb-session';
 let fbCfg = (() => {
   if (FB_PRESET.apiKey && FB_PRESET.projectId) return Object.assign({}, FB_PRESET);
@@ -9459,8 +9469,7 @@ async function fbPutDoc(doc) {
     const up = fbMode === 'up';
     $('fbTitle').textContent = up ? '교무수첩 회원가입' : '교무수첩 로그인';
     $('fbCard').querySelector('.face').innerHTML = up ? '<span class="bob">🌱</span>' : '<span class="bob">🐥</span>';
-    $('fbSub').innerHTML = (up ? '이메일과 비밀번호만 정하면 됩니다. <b>그 계정에 내 교무수첩이 저장</b>됩니다.' : '처음이시면 아래 🌱 회원가입을 눌러 주세요. 계정이 있으면 어느 컴퓨터에서든 같은 교무수첩이 열립니다.')
-      + '<br><b>저장 공간은 이미 연결돼 있어 따로 설정할 것이 없습니다.</b><br><span style="color:#94a3b8">계정이 다르면 서로의 자료는 보이지 않습니다. 한 기기에서만 쓰실 거면 로그인 없이 쓰셔도 됩니다.</span>';
+    $('fbSub').textContent = up ? '학교 이메일로 가입하면 그 계정에 내 교무수첩이 저장됩니다.' : '처음이시면 아래 🌱 회원가입을 눌러 주세요. 계정이 있으면 어느 컴퓨터에서든 같은 교무수첩이 열립니다.';
     $('fbGo').textContent = up ? '🌱 가입하고 시작하기' : '🔓 로그인';
     $('fbSwap').textContent = up ? '🔑 로그인하기' : '🌱 회원가입';
     $('fbPw2Box').classList.toggle('hidden', !up);
