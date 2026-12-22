@@ -6105,7 +6105,8 @@ function recPeople() {
 }
 /* 자율·자치 일정은 "활동명(2026.8.24)" 모양으로 넣습니다. 생기부 문장에 그대로 쓰이는 표기입니다. */
 const chDot = d => { const [y, m, dd] = String(d).split('-'); return `${y}.${+m}.${+dd}`; };
-const chTag = e => `${e.name}(${chDot(e.date)})`;
+/* 진로는 활동명만, 자율·자치는 "활동명(2026.8.24)" 형태로 넣습니다 */
+const chTag = e => recType === '진로' ? e.name : `${e.name}(${chDot(e.date)})`;
 const CH_REC = { '자율·자치': { emo: '🌱', ttl: '자율·자치 일정' }, '진로': { emo: '🎯', ttl: '진로활동 일정' } };
 function recChRender() {
   const box = $('recCh'); if (!box) return; box.innerHTML = '';
@@ -6420,10 +6421,10 @@ function recAiLoad() {
   const ok = !!$('recText') && !$('recText').disabled, k = ok ? recKey(recStu) : '', v = (ok && recMemo[k]) || {};
   ['recAiMemo', 'recAiCtx', 'recAiBtn'].forEach(id => { $(id).disabled = !ok; });
   $('recAiMemo').value = v.m || ''; $('recAiCtx').value = v.c || ''; if (window.chMark) chMark();
-  $('recAiCtxL').firstChild.textContent = recType === '교과세특' ? '수업 내용·단원·활동 (선택)' : recType === '동아리' ? '동아리 활동 내용 (선택)' : recType === '자율·자치' ? '자율활동 일정 (활동명(2026.8.24) 형태로)' : recType === '진로' ? '진로활동 일정 (활동명(2026.8.24) 형태로)' : '활동·교과 맥락 (선택)';
+  $('recAiCtxL').firstChild.textContent = recType === '교과세특' ? '수업 내용·단원·활동 (선택)' : recType === '동아리' ? '동아리 활동 내용 (선택)' : recType === '자율·자치' ? '자율활동 일정 (활동명(2026.8.24) 형태로)' : recType === '진로' ? '진로활동 일정 (활동명만 들어갑니다)' : '활동·교과 맥락 (선택)';
   if ($('recRostLabel')) $('recRostLabel').textContent = hasSubT() ? `📂 ${recSub ? `'${recSub}' ` : ''}${recType === '동아리' ? '부원' : '수강생'} 명단 올리기` : '📂 명단 올리기';
   if (window.recBatchDraw) recBatchDraw();
-  $('recAiCtx').placeholder = recType === '자율·자치' ? '예: 봉사활동소양교육(2026.8.24), 학급자치회의(2026.9.7) — 위 일정을 누르면 자동으로 들어갑니다' : recType === '진로' ? '예: 학과체험(2026.9.14), 진로특강(2026.10.19) — 위 일정을 누르면 자동으로 들어갑니다' : '예: 모둠 프로젝트 수업, 학급 환경미화 활동 등';
+  $('recAiCtx').placeholder = recType === '자율·자치' ? '예: 봉사활동소양교육(2026.8.24), 학급자치회의(2026.9.7) — 위 일정을 누르면 자동으로 들어갑니다' : recType === '진로' ? '예: 홀랜드 검사 실시, 나의 관심 직업 알아보기 — 위 일정을 누르면 자동으로 들어갑니다' : '예: 모둠 프로젝트 수업, 학급 환경미화 활동 등';
   if (window.chMark) chMark();
 }
 { const _rr = renderRec; renderRec = function () { _rr(); recAiLoad(); }; }
@@ -6440,10 +6441,12 @@ function recRuleLines(n, hide, name) {
     `- 초점: ${REC_FOCUS[recType] || ''}`,
     ...((recType === '자율·자치' || recType === '진로') ? [
       recType === '진로'
-        ? '- 아래 [맥락]에 적힌 활동은 "활동명(연.월.일)" 표기를 그대로 문장 앞에 넣어 쓰기. 예) 학과체험(2026.9.14)에 참여하여 ~ 분야의 실제 업무를 알게 됨. / 진로특강(2026.10.19)을 듣고 ~에 관심을 구체화함.'
+        ? '- 아래 [맥락]에 적힌 활동명을 그대로 문장 안에 넣어 쓰기. 예) 홀랜드 검사 실시를 통해 자신의 흥미 유형을 확인함. / 나의 관심 직업 알아보기 활동에서 ~ 분야를 조사함.'
         : '- 아래 [맥락]에 적힌 활동은 "활동명(연.월.일)" 표기를 그대로 문장 앞에 넣어 쓰기. 예) 봉사활동소양교육(2026.8.24)을 통해 봉사의 의미를 ~함. / 학급자치회의(2026.9.7)에서 ~ 역할을 맡아 ~함.',
-      '- 날짜 표기는 바꾸거나 빼지 말고 괄호 안에 그대로 두기. 맥락에 날짜가 없는 활동은 날짜를 지어내지 말고 활동명만 쓰기',
-      '- 활동은 맥락에 적힌 날짜 순서대로 쓰기'
+      recType === '진로'
+        ? '- 날짜는 쓰지 않기. 활동명만 쓰고 괄호 안 날짜나 "O월 O일" 같은 표현은 넣지 않기'
+        : '- 날짜 표기는 바꾸거나 빼지 말고 괄호 안에 그대로 두기. 맥락에 날짜가 없는 활동은 날짜를 지어내지 말고 활동명만 쓰기',
+      '- 활동은 맥락에 적힌 순서대로 쓰기'
     ] : []),
     '- 메모에 없는 활동·수치·수상·결과는 절대 지어내지 않기',
     '- 구체적인 활동, 역할, 변화와 성장 과정이 보이게 쓰고 "매우 뛰어남" 같은 추상적 칭찬 반복은 피하기',
