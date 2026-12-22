@@ -6129,7 +6129,7 @@ function recChRender() {
     const b = el('button', `text-left text-xs rounded-lg border px-2.5 py-1.5 ${miss ? 'border-rose-200 bg-rose-50 text-rose-400 line-through' : isT ? 'border-sky-400 bg-sky-50' : past ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-emerald-200 bg-emerald-50'}`); b.type = 'button';
     b.dataset.tag = chTag(e); b.dataset.miss = miss || '';
     b.title = miss ? `이 학생은 그날 ${miss} 이라 고를 수 없습니다.` : '한 번 누르면 넣고, 다시 누르면 뺍니다.';
-    b.append(el('span', 'font-bold mr-1', `${md}(${dw})`), el('span', '', e.name), e.per ? el('span', 'text-slate-400 ml-1', `${e.per}교시`) : el('span'),
+    b.append(el('span', 'font-bold mr-1', `${md}(${dw})`), el('span', '', e.name),
       miss ? el('span', 'ml-1 font-bold not-italic no-underline', `· ${miss}`) : el('span'), el('span', 'ml-1 chk', ''));
     b.onclick = () => {
       if ($('recAiCtx').disabled) { alert('왼쪽에서 학생을 먼저 선택하세요.'); return; }
