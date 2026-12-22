@@ -5981,8 +5981,8 @@ function renderBudget() {
 $('bgForm').addEventListener('submit', e => { e.preventDefault(); const nid = uid(); bgSel = nid; bg.items.push({ id: nid, name: $('bgName').value.trim(), cats: [], hist: [] }); saveBg(); e.target.reset(); renderBudget(); });
 
 /* ===== 기록 작성 (행특 · 교과세특 · 자율자치 · 동아리) ===== */
-const REMO = { '행특': '🌟', '교과세특': '📖', '자율·자치': '🌱', '동아리': '🎨' };
-const REC_KEY = 'gm-recs', RTYPES = ['행특', '교과세특', '자율·자치', '동아리'];
+const REMO = { '행특': '🌟', '교과세특': '📖', '자율·자치': '🌱', '진로': '🎯', '동아리': '🎨' };
+const REC_KEY = 'gm-recs', RTYPES = ['행특', '교과세특', '자율·자치', '진로', '동아리'];
 let recs = jl(REC_KEY), subjList = load('gm-subj'), clubList = load('gm-clubs'), recType = '행특', recSub = '', recStu = '';
 const hasSubT = () => recType === '교과세특' || recType === '동아리';
 const recKey = sid => `${recType}|${hasSubT() ? recSub : ''}|${sid}`;
@@ -6106,18 +6106,19 @@ function recPeople() {
 /* 자율·자치 일정은 "활동명(2026.8.24)" 모양으로 넣습니다. 생기부 문장에 그대로 쓰이는 표기입니다. */
 const chDot = d => { const [y, m, dd] = String(d).split('-'); return `${y}.${+m}.${+dd}`; };
 const chTag = e => `${e.name}(${chDot(e.date)})`;
+const CH_REC = { '자율·자치': { emo: '🌱', ttl: '자율·자치 일정' }, '진로': { emo: '🎯', ttl: '진로활동 일정' } };
 function recChRender() {
   const box = $('recCh'); if (!box) return; box.innerHTML = '';
-  const onCh = recType === '자율·자치';
+  const kind = CH_REC[recType], onCh = !!kind;
   box.classList.toggle('hidden', !onCh);
   if ($('attBox')) $('attBox').classList.toggle('hidden', !onCh);
   if (!onCh) return;
   const curP = recPeople().find(x => x.id === recStu), curNo = curP ? curP.no : '';
-  const seen = new Set(), ev = []; Object.values(ch.sheets || {}).forEach(a => (a || []).forEach(e => { if (e.area !== '자율·자치') return; const k = `${e.date}|${e.name}`; if (!seen.has(k)) { seen.add(k); ev.push(e); } }));
+  const seen = new Set(), ev = []; Object.values(ch.sheets || {}).forEach(a => (a || []).forEach(e => { if (e.area !== recType) return; const k = `${e.date}|${e.name}`; if (!seen.has(k)) { seen.add(k); ev.push(e); } }));
   ev.sort((a, b) => a.date.localeCompare(b.date)); const t = ymd(now);
-  const head = el('div', 'flex items-center gap-2 flex-wrap mb-2'); head.append(el('h3', 'font-bold', '🌱 자율·자치 일정'), el('span', 'text-xs text-slate-500 mr-auto', ev.length ? `${ev.length}개 · 한 번 누르면 ✓ 선택, 다시 누르면 취소 · "활동명(2026.8.24)" 형태로 들어가 AI가 문장 앞에 그대로 씁니다` : ''));
+  const head = el('div', 'flex items-center gap-2 flex-wrap mb-2'); head.append(el('h3', 'font-bold', `${kind.emo} ${kind.ttl}`), el('span', 'text-xs text-slate-500 mr-auto', ev.length ? `${ev.length}개 · 한 번 누르면 ✓ 선택, 다시 누르면 취소 · "활동명(2026.8.24)" 형태로 들어가 AI가 문장 앞에 그대로 씁니다` : ''));
   box.appendChild(head);
-  if (!ev.length) { box.appendChild(el('p', 'text-sm text-slate-500', '창체 일정 탭에서 일정 파일을 올리면 자율·자치 활동이 여기에 모아 보입니다.')); return; }
+  if (!ev.length) { box.appendChild(el('p', 'text-sm text-slate-500', `창체 일정 탭에서 일정 파일을 올리면 영역이 "${recType}"인 활동이 여기에 모아 보입니다. 파일의 영역 칸에 진로가 없으면 창체 일정 탭에서 직접 추가해 주세요.`)); return; }
   attSumShow(curP);
   if ($('attMode')) { $('attMode').textContent = att.mode ? '✅ 불참 표시 끄기' : '🚫 불참 표시 켜기'; $('attMode').classList.toggle('bg-rose-50', !!att.mode); $('attMode').classList.toggle('border-rose-300', !!att.mode); }
   if (att.mode) box.appendChild(el('p', 'text-xs font-bold text-rose-600 mb-2', curP ? `🚫 불참 표시 켜짐 — 활동을 누르면 ${curP.name} 학생만 불참으로 표시됩니다. 다시 누르면 해제됩니다.` : '🚫 불참 표시 켜짐 — 왼쪽에서 학생을 먼저 고르세요.'));
@@ -6419,16 +6420,16 @@ function recAiLoad() {
   const ok = !!$('recText') && !$('recText').disabled, k = ok ? recKey(recStu) : '', v = (ok && recMemo[k]) || {};
   ['recAiMemo', 'recAiCtx', 'recAiBtn'].forEach(id => { $(id).disabled = !ok; });
   $('recAiMemo').value = v.m || ''; $('recAiCtx').value = v.c || ''; if (window.chMark) chMark();
-  $('recAiCtxL').firstChild.textContent = recType === '교과세특' ? '수업 내용·단원·활동 (선택)' : recType === '동아리' ? '동아리 활동 내용 (선택)' : recType === '자율·자치' ? '자율활동 일정 (활동명(2026.8.24) 형태로)' : '활동·교과 맥락 (선택)';
+  $('recAiCtxL').firstChild.textContent = recType === '교과세특' ? '수업 내용·단원·활동 (선택)' : recType === '동아리' ? '동아리 활동 내용 (선택)' : recType === '자율·자치' ? '자율활동 일정 (활동명(2026.8.24) 형태로)' : recType === '진로' ? '진로활동 일정 (활동명(2026.8.24) 형태로)' : '활동·교과 맥락 (선택)';
   if ($('recRostLabel')) $('recRostLabel').textContent = hasSubT() ? `📂 ${recSub ? `'${recSub}' ` : ''}${recType === '동아리' ? '부원' : '수강생'} 명단 올리기` : '📂 명단 올리기';
   if (window.recBatchDraw) recBatchDraw();
-  $('recAiCtx').placeholder = recType === '자율·자치' ? '예: 봉사활동소양교육(2026.8.24), 학급자치회의(2026.9.7) — 위 일정을 누르면 자동으로 들어갑니다' : '예: 모둠 프로젝트 수업, 학급 환경미화 활동 등';
+  $('recAiCtx').placeholder = recType === '자율·자치' ? '예: 봉사활동소양교육(2026.8.24), 학급자치회의(2026.9.7) — 위 일정을 누르면 자동으로 들어갑니다' : recType === '진로' ? '예: 학과체험(2026.9.14), 진로특강(2026.10.19) — 위 일정을 누르면 자동으로 들어갑니다' : '예: 모둠 프로젝트 수업, 학급 환경미화 활동 등';
   if (window.chMark) chMark();
 }
 { const _rr = renderRec; renderRec = function () { _rr(); recAiLoad(); }; }
 const recAiSave = () => { if (!recStu || $('recText').disabled) return; recMemo[recKey(recStu)] = { m: $('recAiMemo').value, c: $('recAiCtx').value }; saveRecMemo(); };
 $('recAiMemo').addEventListener('input', recAiSave); $('recAiCtx').addEventListener('input', recAiSave);
-const REC_FOCUS = { '행특': '학생의 인성·태도·학교생활 전반의 모습을 종합해서 쓰기', '교과세특': '교과 역량(탐구·문제해결·의사소통·협업 등)이 드러나도록 수업 활동과 연결해서 쓰기', '자율·자치': '학급·학교 자치 활동에서의 역할, 기여, 성장이 드러나게 쓰기', '동아리': '동아리 활동에서의 역할, 참여 과정, 성장이 드러나게 쓰기' };
+const REC_FOCUS = { '행특': '학생의 인성·태도·학교생활 전반의 모습을 종합해서 쓰기', '교과세특': '교과 역량(탐구·문제해결·의사소통·협업 등)이 드러나도록 수업 활동과 연결해서 쓰기', '자율·자치': '학급·학교 자치 활동에서의 역할, 기여, 성장이 드러나게 쓰기', '진로': '진로 탐색 과정에서 알게 된 점, 관심 분야가 구체화되어 가는 변화, 진로와 연결된 노력과 준비가 드러나게 쓰기', '동아리': '동아리 활동에서의 역할, 참여 과정, 성장이 드러나게 쓰기' };
 /* 요청문에 들어가는 규칙 줄 (한 명용·여러 명용 공통) */
 function recRuleLines(n, hide, name) {
   const hs = hasSubT();
@@ -6437,8 +6438,10 @@ function recRuleLines(n, hide, name) {
     '- 문체: 학교생활기록부 서술형. 문장을 "~함.", "~임.", "~보임.", "~드러남."처럼 명사형·개조식으로 끝내기 (존댓말·"~했다" 금지)',
     hide ? '- 학생 이름과 학번은 쓰지 않고 주어를 생략하기' : (name ? `- 학생 이름은 "${name}"으로 표기 가능` : '- 학생 이름을 써도 됩니다'),
     `- 초점: ${REC_FOCUS[recType] || ''}`,
-    ...(recType === '자율·자치' ? [
-      '- 아래 [맥락]에 적힌 활동은 "활동명(연.월.일)" 표기를 그대로 문장 앞에 넣어 쓰기. 예) 봉사활동소양교육(2026.8.24)을 통해 봉사의 의미를 ~함. / 학급자치회의(2026.9.7)에서 ~ 역할을 맡아 ~함.',
+    ...((recType === '자율·자치' || recType === '진로') ? [
+      recType === '진로'
+        ? '- 아래 [맥락]에 적힌 활동은 "활동명(연.월.일)" 표기를 그대로 문장 앞에 넣어 쓰기. 예) 학과체험(2026.9.14)에 참여하여 ~ 분야의 실제 업무를 알게 됨. / 진로특강(2026.10.19)을 듣고 ~에 관심을 구체화함.'
+        : '- 아래 [맥락]에 적힌 활동은 "활동명(연.월.일)" 표기를 그대로 문장 앞에 넣어 쓰기. 예) 봉사활동소양교육(2026.8.24)을 통해 봉사의 의미를 ~함. / 학급자치회의(2026.9.7)에서 ~ 역할을 맡아 ~함.',
       '- 날짜 표기는 바꾸거나 빼지 말고 괄호 안에 그대로 두기. 맥락에 날짜가 없는 활동은 날짜를 지어내지 말고 활동명만 쓰기',
       '- 활동은 맥락에 적힌 날짜 순서대로 쓰기'
     ] : []),
