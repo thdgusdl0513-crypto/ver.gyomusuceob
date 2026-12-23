@@ -228,7 +228,7 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
   <div class="max-w-6xl mx-auto desk-top">
     <div class="desk-brand"><span class="desk-brand-icon" aria-hidden="true">🐥</span><div><span class="desk-brand-kicker">선생님의 작은 작업실</span><h1><span id="appTitle">교무실 도우미</span></h1></div></div>
     <div class="desk-date"><span aria-hidden="true">🗓️</span> <span id="today" class="text-sm"></span></div>
-    <div class="desk-tools"><button id="mmWinBtn" title="할 일 메모 띄우기 (화면 위에 붙여 놓기)" class="text-xl hover:scale-110 transition" aria-label="할 일 메모 띄우기">📌</button><button id="lockNow" title="지금 잠그기" class="text-xl hover:scale-110 transition" aria-label="잠금">🔒</button><button id="syncBtn" title="PC·휴대폰 동기화" class="hidden text-xl hover:scale-110 transition" aria-label="동기화">☁️</button><button id="helpBtn" title="처음 쓰는 분 안내" class="text-xl hover:scale-110 transition" aria-label="도움말">❓</button>
+    <div class="desk-tools"><button id="mmWinBtn" title="할 일 메모 띄우기 (화면 위에 붙여 놓기)" class="text-xl hover:scale-110 transition" aria-label="할 일 메모 띄우기">📌</button><button id="calcWinBtn" title="계산기 띄우기" class="text-xl hover:scale-110 transition" aria-label="계산기">🧮</button><button id="lockNow" title="지금 잠그기" class="text-xl hover:scale-110 transition" aria-label="잠금">🔒</button><button id="syncBtn" title="PC·휴대폰 동기화" class="hidden text-xl hover:scale-110 transition" aria-label="동기화">☁️</button><button id="helpBtn" title="처음 쓰는 분 안내" class="text-xl hover:scale-110 transition" aria-label="도움말">❓</button>
 <button id="fbWhoBtn" title="계정" class="text-xl hover:scale-110 transition" aria-label="계정">👤</button><button id="setBtn" title="설정" class="text-xl hover:scale-110 transition" aria-label="설정">⚙️</button></div><span id="ddays" class="flex gap-2 flex-wrap"></span></div></header>
 <div class="desk-shell max-w-6xl mx-auto">
   <aside id="navWrap" class="desk-sidebar" aria-label="업무 메뉴">
@@ -3014,6 +3014,34 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
   <div id="mmFloatGrip" class="absolute right-0 bottom-0 w-4 h-4 cursor-se-resize touch-none" title="크기 조절"><svg viewBox="0 0 16 16" class="w-4 h-4 text-slate-400"><path d="M15 6 6 15M15 11l-4 4" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></div>
 </div>
 
+<!-- 🧮 계산기 (띄워 놓는 창) -->
+<div id="calcFloat" class="hidden fixed z-[61] rounded-xl shadow-2xl border border-slate-400 bg-white overflow-hidden" style="left:360px;top:96px;width:268px">
+  <div id="calcFloatBar" class="flex items-center gap-1 px-3 py-2 bg-[#0f2747] text-white select-none cursor-move touch-none">
+    <span class="text-sm font-bold flex-1 whitespace-nowrap">🧮 계산기</span>
+    <button id="calcFade" type="button" title="흐리게 / 또렷하게" class="w-6 h-6 rounded hover:bg-white/20 leading-none">◐</button>
+    <button id="calcMin" type="button" title="접기 / 펴기" class="w-6 h-6 rounded hover:bg-white/20 leading-none">—</button>
+    <button id="calcClose" type="button" title="닫기" class="w-6 h-6 rounded hover:bg-white/20 leading-none">✕</button>
+  </div>
+  <div id="calcBody">
+    <div class="px-3 pt-2 pb-1 bg-slate-50 border-b border-slate-200">
+      <div id="calcExpr" class="text-right text-xs text-slate-500 h-4 truncate">&nbsp;</div>
+      <div id="calcView" class="text-right text-2xl font-bold tabular-nums truncate leading-tight">0</div>
+      <div class="flex items-center gap-2 mt-1">
+        <span id="calcWon" class="text-[11px] text-slate-500 flex-1 truncate">0원</span>
+        <button id="calcCopy" type="button" class="text-[11px] border border-slate-300 bg-white hover:bg-slate-100 rounded px-2 py-0.5 font-bold">복사</button>
+      </div>
+    </div>
+    <div id="calcPad" class="grid grid-cols-4 gap-1 p-2"></div>
+    <div class="px-2 pb-2">
+      <div class="flex items-center gap-2 text-[11px] text-slate-500 mb-1">
+        <span class="font-bold">계산 기록</span>
+        <button id="calcTapeClr" type="button" class="ml-auto underline hover:text-slate-800">지우기</button>
+      </div>
+      <div id="calcTape" class="text-[11px] text-slate-600 space-y-0.5 overflow-y-auto" style="max-height:92px"></div>
+    </div>
+  </div>
+</div>
+
 <style>
 #tourArt svg{width:100%;height:170px;display:block;border-radius:14px;background:#f1f6fb}
 .tw-pop{animation:twPop .5s ease-out both}
@@ -5755,6 +5783,151 @@ function mwRender() {
   });
 }
 function mwOpen(on) { mw.open = on === undefined ? !mw.open : !!on; if (mw.open) mw.min = false; mwSave(); mwApply(); mwRender(); }
+
+/* ===== 🧮 계산기 창 (메모 창과 같은 방식으로 띄워 둡니다) ===== */
+const CW_KEY = 'gm-calc-win';
+let cw = Object.assign({ open: false, x: 360, y: 96, min: false, fade: false, tape: [] },
+  (() => { try { return JSON.parse(localStorage.getItem(CW_KEY)) || {}; } catch (e) { return {}; } })());
+if (!Array.isArray(cw.tape)) cw.tape = [];
+const cwSave = () => store(CW_KEY, cw);
+/* cur: 지금 치고 있는 숫자(문자열), acc: 쌓인 값, op: 기다리는 연산, fresh: 다음 숫자부터 새로 시작 */
+let cCur = '0', cAcc = null, cOp = '', cFresh = true;
+const CSIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+const cNum = () => { const v = parseFloat(cCur.replace(/,/g, '')); return isFinite(v) ? v : 0; };
+function cFmt(v) {
+  if (!isFinite(v)) return '계산할 수 없음';
+  const neg = v < 0, a = Math.abs(v);
+  if (a >= 1e15) return (neg ? '-' : '') + a.toExponential(6);
+  const r = Math.round(a * 1e8) / 1e8, s = String(r), dot = s.indexOf('.');
+  const ip = dot < 0 ? s : s.slice(0, dot), fp = dot < 0 ? '' : s.slice(dot + 1);
+  return (neg ? '-' : '') + ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fp ? '.' + fp : '');
+}
+function cwDraw() {
+  if (!$('calcView')) return;
+  const n = cNum();
+  $('calcView').textContent = cCur === '계산할 수 없음' ? cCur : cFmt(n) + (/\.$/.test(cCur) ? '.' : '');
+  $('calcExpr').innerHTML = cAcc === null ? '&nbsp;' : `${cFmt(cAcc)} ${CSIGN[cOp] || ''}`;
+  $('calcWon').textContent = Number.isInteger(n) ? cFmt(n) + '원' : cFmt(Math.round(n)) + '원 (반올림)';
+  const box = $('calcTape'); box.innerHTML = '';
+  if (!cw.tape.length) { box.innerHTML = '<p class="text-slate-400">아직 계산한 것이 없습니다.</p>'; return; }
+  cw.tape.slice(0, 20).forEach(t => {
+    const b = el('button', 'block w-full text-right hover:bg-slate-100 rounded px-1 truncate', t.e + ' = ' + t.r);
+    b.type = 'button'; b.title = '이 값을 다시 쓰기';
+    b.onclick = () => { cCur = String(t.v); cAcc = null; cOp = ''; cFresh = true; cwDraw(); };
+    box.appendChild(b);
+  });
+}
+function cCalc(a, o, b) {
+  if (o === '+') return a + b;
+  if (o === '-') return a - b;
+  if (o === '*') return a * b;
+  if (o === '/') return b === 0 ? NaN : a / b;
+  return b;
+}
+function cKey(k) {
+  if (cCur === '계산할 수 없음' && k !== 'C') { cCur = '0'; cAcc = null; cOp = ''; cFresh = true; }
+  if (/^[0-9]$/.test(k)) { cCur = (cFresh || cCur === '0') ? k : cCur + k; cFresh = false; }
+  else if (k === '.') { if (cFresh) { cCur = '0.'; cFresh = false; } else if (!cCur.includes('.')) cCur += '.'; }
+  else if (k === '000') { if (!cFresh && cCur !== '0') cCur += '000'; }
+  else if (k === 'C') { cCur = '0'; cAcc = null; cOp = ''; cFresh = true; }
+  else if (k === 'CE') { cCur = '0'; cFresh = true; }
+  else if (k === 'back') { cCur = (!cFresh && cCur.length > 1) ? cCur.slice(0, -1) : '0'; if (cCur === '-' || cCur === '') cCur = '0'; }
+  else if (k === 'neg') { cCur = cCur.startsWith('-') ? cCur.slice(1) : (cNum() === 0 ? cCur : '-' + cCur); }
+  else if (k === '%') {
+    /* 1,000,000 − 10% 처럼 앞의 값에 대한 비율로 계산합니다 */
+    const b = cNum();
+    cCur = String((cAcc !== null && (cOp === '+' || cOp === '-')) ? cAcc * b / 100 : b / 100);
+    cFresh = true;
+  }
+  else if ('+-*/'.includes(k)) {
+    if (cAcc !== null && cOp && !cFresh) { const r = cCalc(cAcc, cOp, cNum()); cAcc = r; cCur = String(r); }
+    else cAcc = cNum();
+    cOp = k; cFresh = true;
+  }
+  else if (k === '=') {
+    if (cAcc !== null && cOp) {
+      const b = cNum(), r = cCalc(cAcc, cOp, b);
+      const line = { e: `${cFmt(cAcc)} ${CSIGN[cOp]} ${cFmt(b)}`, r: cFmt(r), v: r };
+      cCur = isFinite(r) ? String(r) : '계산할 수 없음';
+      cAcc = null; cOp = ''; cFresh = true;
+      if (isFinite(r)) { cw.tape.unshift(line); cw.tape = cw.tape.slice(0, 30); cwSave(); }
+    }
+  }
+  cwDraw();
+}
+function cwApply() {
+  const f = $('calcFloat'); if (!f) return;
+  const W = innerWidth, H = innerHeight;
+  cw.x = Math.min(Math.max(0, cw.x), Math.max(0, W - 278));
+  cw.y = Math.min(Math.max(0, cw.y), Math.max(0, H - 60));
+  f.classList.toggle('hidden', !cw.open);
+  f.style.left = cw.x + 'px'; f.style.top = cw.y + 'px';
+  f.style.opacity = cw.fade ? '0.6' : '1';
+  $('calcBody').classList.toggle('hidden', !!cw.min);
+}
+function cwOpen(on) { cw.open = on === undefined ? !cw.open : !!on; if (cw.open) cw.min = false; cwSave(); cwApply(); cwDraw(); }
+(() => {
+  if (!$('calcFloat')) return;
+  const PAD = [
+    ['C', 'C', 'bg-rose-50 text-rose-700 border-rose-200'], ['CE', 'CE', ''], ['%', '%', ''], ['/', '÷', 'bg-slate-100 font-bold'],
+    ['7', '7', ''], ['8', '8', ''], ['9', '9', ''], ['*', '×', 'bg-slate-100 font-bold'],
+    ['4', '4', ''], ['5', '5', ''], ['6', '6', ''], ['-', '−', 'bg-slate-100 font-bold'],
+    ['1', '1', ''], ['2', '2', ''], ['3', '3', ''], ['+', '+', 'bg-slate-100 font-bold'],
+    ['000', '000', ''], ['0', '0', ''], ['.', '.', ''], ['=', '=', 'bg-[#0f2747] text-white border-[#0f2747] font-bold'],
+    ['neg', '+/−', ''], ['back', '⌫', '']
+  ];
+  const pad = $('calcPad');
+  PAD.forEach(([k, t, cls]) => {
+    const b = el('button', `rounded-lg border border-slate-300 bg-white hover:bg-slate-50 py-2 text-sm ${cls}`, t);
+    b.type = 'button'; b.dataset.k = k;
+    if (k === 'back') b.className += ' col-span-3';
+    b.onclick = () => cKey(k);
+    pad.appendChild(b);
+  });
+  const bar = $('calcFloatBar');
+  let drag = null;
+  bar.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = { px: e.clientX, py: e.clientY, x: cw.x, y: cw.y };
+    bar.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  bar.addEventListener('pointermove', e => { if (!drag) return; cw.x = drag.x + (e.clientX - drag.px); cw.y = drag.y + (e.clientY - drag.py); cwApply(); });
+  const up = () => { if (drag) { drag = null; cwSave(); } };
+  bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  addEventListener('resize', () => { if (cw.open) cwApply(); });
+  if ($('calcWinBtn')) $('calcWinBtn').onclick = () => cwOpen();
+  $('calcClose').onclick = () => cwOpen(false);
+  $('calcMin').onclick = () => { cw.min = !cw.min; cwSave(); cwApply(); };
+  $('calcFade').onclick = () => { cw.fade = !cw.fade; cwSave(); cwApply(); };
+  $('calcTapeClr').onclick = () => { cw.tape = []; cwSave(); cwDraw(); };
+  $('calcCopy').onclick = async () => {
+    const n = cNum(), txt = Number.isInteger(n) ? String(n) : String(Math.round(n * 1e8) / 1e8);
+    try { await navigator.clipboard.writeText(txt); } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (x) {} ta.remove();
+    }
+    const b = $('calcCopy'), old = b.textContent; b.textContent = '복사됨'; setTimeout(() => { b.textContent = old; }, 900);
+  };
+  /* 계산기 창이 열려 있으면 키보드로도 칠 수 있습니다 (다른 칸에 글을 쓰는 중이면 건드리지 않습니다) */
+  addEventListener('keydown', e => {
+    if (!cw.open || cw.min) return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    let hit = '';
+    if (/^[0-9]$/.test(k)) hit = k;
+    else if (k === '.' || k === ',') hit = '.';
+    else if ('+-*/'.includes(k)) hit = k;
+    else if (k === 'Enter' || k === '=') hit = '=';
+    else if (k === 'Backspace') hit = 'back';
+    else if (k === 'Escape' || k === 'Delete') hit = 'C';
+    else if (k === '%') hit = '%';
+    if (!hit) return;
+    e.preventDefault(); cKey(hit);
+  });
+  cwApply(); cwDraw();
+})();
 (() => {
   if (!$('mmFloat')) return;
   const bar = $('mmFloatBar'), grip = $('mmFloatGrip');
@@ -9784,7 +9957,7 @@ function syncSoon() {
   syncAutoT = setTimeout(() => { syncAutoT = 0; try { syncNow(false); } catch (e) {} }, 12000);
 }
 (() => {
-  const SKIP = /^gm-(fb|fb-opt|fb-session|sync|lockoff|pw|pw2|remember|help-seen|neis-cache|neis|memo-win|meal|snapshots|rsv-cache|ics-feed|ai-set|links|tour|fold-rsv|m02|ptype|conf|as-opt|cal-noch|abs-use)/;
+  const SKIP = /^gm-(fb|fb-opt|fb-session|sync|lockoff|pw|pw2|remember|help-seen|neis-cache|neis|memo-win|calc-win|meal|snapshots|rsv-cache|ics-feed|ai-set|links|tour|fold-rsv|m02|ptype|conf|as-opt|cal-noch|abs-use)/;
   try {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
