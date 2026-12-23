@@ -488,7 +488,7 @@ html body #fbGate,html body #lock{background:#f7f5e9!important;background-image:
         <label class="text-sm">학기<select id="gTerm" class="mt-1 block border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm min-w-[150px]"></select></label>
         <label class="text-sm">학생<select id="gStu" class="mt-1 block border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm min-w-[180px]"></select></label>
         <label class="text-sm flex-1 min-w-[220px]">분석 제외 학생 (학적변동 등, 쉼표로 구분)<input id="gEx" class="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 bg-slate-50 text-sm"></label>
-        <div class="flex gap-2 pb-0.5"><button id="gPrint1" type="button" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm hover:bg-slate-50">🖨️ 이 학생 인쇄</button><button id="gPrintAll" type="button" class="px-3 py-2 rounded-lg bg-[#0f2747] text-white text-sm">🖨️ 전체 학생 인쇄 (1인 1쪽)</button></div>
+        <div class="flex gap-2 pb-0.5"><button id="gWipeTerm" type="button" title="지금 고른 학기의 성적만 지웁니다" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm hover:bg-slate-50">🧹 이 학기만 지우기</button><button id="gWipeAll" type="button" title="성적 자료를 전부 지웁니다 (학생 명단·상담·기록은 그대로)" class="px-3 py-2 rounded-lg border border-red-300 bg-white text-red-700 text-sm hover:bg-red-50">🧺 성적 자료 전체 초기화</button><button id="gPrint1" type="button" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm hover:bg-slate-50">🖨️ 이 학생 인쇄</button><button id="gPrintAll" type="button" class="px-3 py-2 rounded-lg bg-[#0f2747] text-white text-sm">🖨️ 전체 학생 인쇄 (1인 1쪽)</button></div>
       </div>
       <p id="gInfo" class="text-xs text-slate-500 mt-2"></p>
     </div>
@@ -3238,10 +3238,19 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 
 let students = load('gm-students'), counsels = load('gm-counsels'), passes = load('gm-pass');
 const sorted = () => [...students].sort((a, b) => a.no.localeCompare(b.no, 'ko', { numeric: true }));
+/* 동명이인(6반 김현우·7반 김현우)을 구분하려고 "김현우(1705)" 꼴로 보여 줍니다 */
+const stuLab = s => !s ? '' : (s.no ? `${s.name}(${s.no})` : (s.name || '(이름 없음)'));
+/* 이름만 있는 목록(성적 파일 등)에 학생 명단의 학번을 붙여 줍니다 */
+function nameLab(n) {
+  const nm = String(n == null ? '' : n).trim(); if (!nm) return '';
+  const hit = (typeof students !== 'undefined' ? students : []).filter(s => s.name === nm && s.no);
+  if (!hit.length) return nm;
+  return `${nm}(${[...new Set(hit.map(s => s.no))].sort().join('/')})`;
+}
 const stuName = (id, c) => {
   const s = students.find(x => x.id === id);
-  if (s) return `${s.no} ${s.name}`;
-  if (c && (c.sno || c.sname)) return `${[c.sno, c.sname].filter(Boolean).join(' ')} (명단에 없음)`;
+  if (s) return stuLab(s);
+  if (c && (c.sname || c.sno)) return `${c.sname || ''}${c.sno ? `(${c.sno})` : ''} (명단에 없음)`.trim();
   return '(삭제된 학생)';
 };
 /* 학생 명단이 바뀌거나 다른 기기에서 동기화되면 상담 기록의 학생 연결이 끊길 수 있어,
@@ -3473,7 +3482,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click
 function fillSelect(sel, placeholder) {
   const keep = sel.value; sel.innerHTML = '';
   const o = el('option', '', placeholder); o.value = ''; sel.appendChild(o);
-  sorted().forEach(s => { const op = el('option', '', `${s.no} ${s.name}`); op.value = s.id; sel.appendChild(op); });
+  sorted().forEach(s => { const op = el('option', '', stuLab(s)); op.value = s.id; sel.appendChild(op); });
   if (students.some(s => s.id === keep)) sel.value = keep;
 }
 function refreshSelects() {
@@ -4426,7 +4435,7 @@ function renderGrades() {
   Object.keys(gAll).sort().forEach(t => { const o = el('option', '', t); o.value = t; ts.appendChild(o); }); ts.value = curTerm;
   const sel = $('gStu'), keep = sel.value, names = grades ? Object.keys(grades.stu).filter(n => !gex.includes(n) && inCls(curTerm, n)) : [];
   sel.innerHTML = '<option value="">-- 학생 선택 --</option>';
-  names.forEach(n => { const o = el('option', '', n); o.value = n; sel.appendChild(o); });
+  names.forEach(n => { const o = el('option', '', nameLab(n)); o.value = n; sel.appendChild(o); });
   if (names.includes(keep)) sel.value = keep;
   const cl = clsList(curTerm);
   $('gInfo').textContent = grades ? `${grades.term} · ${cl.length > 1 ? `학급 ${cl.length}개(${cl.join(', ')}) · ` : ''}과목 ${grades.subjects.length}개 · 학생 ${names.length}명 (제외 ${gex.length}명)` : '아직 올린 성적 파일이 없습니다.';
@@ -4452,6 +4461,41 @@ function renderGrades() {
 /* ===== 🎓 내신 계산 (5등급제 · 이수단위 가중평균) ===== */
 const GU_KEY = 'gm-grade-units';
 let gUnits = (() => { try { const v = JSON.parse(localStorage.getItem(GU_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } })();
+
+/* ===== 🧹 성적 자료만 따로 초기화 (학생 명단·상담·기록은 건드리지 않습니다) ===== */
+function gWipeTerm() {
+  const t = curTerm;
+  if (!t || !gAll[t]) { alert('지울 학기가 없습니다. 올린 성적 파일이 없어요.'); return; }
+  if (!confirm(`"${t}" 성적만 지웁니다.\n다른 학기와 학생 명단·상담·기록은 그대로 둡니다.\n\n지울까요?`)) return;
+  delete gAll[t];
+  curTerm = Object.keys(gAll).sort().pop() || '';
+  grades = gAll[curTerm] || null;
+  gCls = '';
+  store(G_KEY, gAll);
+  renderGrades();
+  alert(`"${t}" 성적을 지웠습니다.`);
+}
+function gWipeAll() {
+  if (!confirm('성적 자료를 모두 지웁니다.\n\n· 올린 학기별 성적 전부\n· 과목 이수단위\n· 분석 제외 학생\n· 지필평가 회차별 성적\n\n학생 명단·상담·기록·조퇴증은 그대로 둡니다. 계속할까요?')) return;
+  if ((prompt('되돌릴 수 없습니다. 지우시려면 아래에 초기화 라고 적어 주세요.') || '').trim() !== '초기화') { alert('초기화를 취소했습니다.'); return; }
+  gAll = {}; curTerm = ''; grades = null; gCls = '';
+  gUnits = {}; gex = [];
+  store(G_KEY, gAll); store(GU_KEY, gUnits); store(GEX_KEY, gex);
+  try { if (window.examSet) examSet({}); } catch (e) {}
+  if ($('gEx')) $('gEx').value = '';
+  if ($('gFile')) $('gFile').value = '';
+  if ($('exFile')) $('exFile').value = '';
+  renderGrades();
+  alert('성적 자료를 모두 지웠습니다. 이제 반별로 파일을 다시 올리시면 됩니다.');
+}
+addEventListener('DOMContentLoaded', () => {
+  if ($('gWipeTerm')) $('gWipeTerm').onclick = gWipeTerm;
+  if ($('gWipeAll')) $('gWipeAll').onclick = gWipeAll;
+});
+if (document.readyState !== 'loading') {
+  if ($('gWipeTerm')) $('gWipeTerm').onclick = gWipeTerm;
+  if ($('gWipeAll')) $('gWipeAll').onclick = gWipeAll;
+}
 const gUnitSave = () => store(GU_KEY, gUnits);
 /* 과목 한 개의 이수단위: 내가 고친 값 > 성적 파일 값 > 1 */
 function unitOf(term, sub) {
@@ -4787,7 +4831,7 @@ function subjGroup(name) {
   function fillStu() {
     const sel = $('exStu'), keep = sel.value, names = [...new Set(order().flatMap(k => Object.keys(ex[k].stu || {})))].sort((a, b) => a.localeCompare(b, 'ko'));
     sel.innerHTML = '<option value="">-- 전체(반 평균) --</option>';
-    names.forEach(n => { const o = el('option', '', n); o.value = n; sel.appendChild(o); });
+    names.forEach(n => { const o = el('option', '', nameLab(n)); o.value = n; sel.appendChild(o); });
     if (names.includes(keep)) sel.value = keep;
   }
   const avgOf = (k, sub) => { const v = Object.values(ex[k].stu || {}).map(o => o[sub]).filter(x => typeof x === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -6183,7 +6227,7 @@ function renderRec() {
   renderRecList();
   const s = recPeople().find(x => x.id === recStu), ok = !!s && (!hs || !!recSub);
   $('recText').disabled = !ok; $('recText').value = ok ? recs[recKey(s.id)] || '' : '';
-  $('recWho').textContent = ok ? `${s.no} ${s.name} · ${recType}${hs ? ' · ' + recSub : ''}` : (hs && !recSub ? `${recType === '교과세특' ? '과목' : '동아리'}을 먼저 추가하세요.` : '왼쪽에서 학생을 선택하세요.');
+  $('recWho').textContent = ok ? `${stuLab(s)} · ${recType}${hs ? ' · ' + recSub : ''}` : (hs && !recSub ? `${recType === '교과세특' ? '과목' : '동아리'}을 먼저 추가하세요.` : '왼쪽에서 학생을 선택하세요.');
   updRecCount();
 }
 $('recSub').addEventListener('change', () => { recSub = $('recSub').value; renderRec(); });
@@ -7727,7 +7771,7 @@ function renderSeat() {
   const sel = $('seExSel'); sel.innerHTML = '';
   const cand = activeRoster().map(s => ({ id: s.no, ...s })).filter(s => !isExcl(s)).sort((a, b) => String(a.no).localeCompare(String(b.no)));
   sel.appendChild(new Option(cand.length ? '-- 학생 선택 --' : '(추가할 학생 없음)', ''));
-  cand.forEach(s => sel.appendChild(new Option(`${s.no} ${s.name}`, s.id)));
+  cand.forEach(s => sel.appendChild(new Option(stuLab(s), s.id)));
   const ex = $('seExList'); ex.innerHTML = '';
   seat.excl.forEach((e, i) => {
     const b = el('button', 'text-sm rounded-full border border-slate-300 bg-slate-50 px-3 py-1', `${e.no ? e.no + ' ' : ''}${e.name} ✕`); b.type = 'button';
@@ -7741,7 +7785,7 @@ function renderSeat() {
   ['seApA', 'seApB'].forEach(id => {
     const sel = $(id), keep = sel.value; sel.innerHTML = '';
     sel.appendChild(new Option(uniq.length ? '-- 학생 --' : '(명단 없음)', ''));
-    uniq.forEach(s => sel.appendChild(new Option(`${s.no ? s.no + ' ' : ''}${s.name}`, seatKey(s))));
+    uniq.forEach(s => sel.appendChild(new Option(stuLab(s), seatKey(s))));
     if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   });
   $('seApDiag').checked = !!seat.diag;
@@ -8154,7 +8198,7 @@ function absStuFill() {
 function absInit() {
   const sel = $('abStu'); const cur = sel.value; sel.innerHTML = '';
   sel.appendChild(new Option('-- 학생 선택 (직접 입력도 가능) --', ''));
-  students.slice().sort((a, b) => String(a.no).localeCompare(String(b.no))).forEach(s => sel.appendChild(new Option(`${s.no} ${s.name}`, s.id)));
+  students.slice().sort((a, b) => String(a.no).localeCompare(String(b.no))).forEach(s => sel.appendChild(new Option(stuLab(s), s.id)));
   sel.value = cur;
 }
 (() => {
@@ -8843,7 +8887,7 @@ pw2UI();
   function fillStu() {
     const sel = $('scStu'), keep = sel.value;
     sel.innerHTML = '<option value="">-- 학생 선택 --</option>';
-    (typeof students !== 'undefined' ? students : []).forEach(s => { const o = el('option', '', `${s.no} ${s.name}`); o.value = s.id; sel.appendChild(o); });
+    (typeof students !== 'undefined' ? students : []).forEach(s => { const o = el('option', '', stuLab(s)); o.value = s.id; sel.appendChild(o); });
     if (keep) sel.value = keep;
   }
 
