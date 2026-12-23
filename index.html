@@ -4596,8 +4596,7 @@ function gpaPrintBlock(name) {
   const o = gpaOne(name); if (!o) return '';
   return `<h3 style="font-weight:700;margin:10px 0 3px">내신 등급 (5등급제 · 이수단위 가중평균)</h3>
 <p style="margin:0 0 3px"><b style="font-size:13pt">${o.avg.toFixed(2)}등급</b> &nbsp; ${esc(o.scope)} 석차 ${o.rank ? `${o.rank}/${o.total}` : '-'} &nbsp; 반영 단위 ${o.unit} &nbsp; 반영 과목 ${o.used.length}개 &nbsp; <span style="color:#475569">${esc(o.terms.join(', '))}</span></p>
-<p style="margin:0;color:#475569;font-size:9pt">${o.used.map(u => `${esc(o.many ? u.t + ' ' : '')}${esc(u.sub)} ${u.gr}등급(${u.u}단위)`).join(' · ')}</p>
-${o.skip.length ? `<p style="margin:2px 0 0;color:#64748b;font-size:8.5pt">석차등급이 없어 빠진 과목: ${esc([...new Set(o.skip)].join(', '))}</p>` : ''}`;
+`;
 }
 
 /* 학생별 성적 분석 인쇄 */
